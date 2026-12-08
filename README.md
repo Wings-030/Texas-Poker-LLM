@@ -2,8 +2,6 @@
 
 English | [简体中文](README.zh-CN.md)
 
-**[Play online → poker.wings030.online](https://poker.wings030.online/)**
-
 A single-player No-Limit Texas Hold’em game with a private poker-room aesthetic. Sit down with 1–8 computer opponents, play a quick game or a single-table tournament, and review each hand afterward. Connect an optional LLM API to give the opponents distinct personalities, playing styles, and table talk.
 
 Play in your browser or run the project on your own machine. No API key is required to play with built-in strategies. All chips are virtual; there are no real-money transactions or multiplayer games.
@@ -29,15 +27,6 @@ An emerald felt table, champagne-gold accents, custom card backs, and eight illu
 - **Statistics and replay:** track VPIP, PFR, WTSD, W$SD, net chips, streaks, and starting-hand results; replay each action while keeping unshown opponent cards hidden.
 - **Automatic saves:** retain the active game and up to 300 hands in the browser, with JSON import and export.
 - **Chinese and English:** switch languages in the header, with responsive layouts, animations, sound effects, and optional beginner assistance.
-
-## Play Online
-
-1. Open **[poker.wings030.online](https://poker.wings030.online/)**.
-2. Choose a game mode, opponents, and table settings.
-3. To use built-in strategies directly, turn off LLM use under **Character AI**. To use a model, follow the setup below.
-4. Start the game. Use **Statistics** and **Replays** to review your play afterward.
-
-Saves belong to the current browser and site; they do not automatically sync across devices. Export a JSON save before switching browsers or clearing site data.
 
 ## Run Locally
 
@@ -85,7 +74,7 @@ Model actions are checked against the rules engine. Missing configuration, faile
 
 - **Game data:** settings, statistics, hand history, and the active game are stored in browser IndexedDB. Existing `localStorage` saves migrate automatically after a successful write. Save failures show persistent retry and JSON export controls. JSON exports contain game data, not your API key or API access credential.
 - **Visitor configuration:** the browser keeps a random access credential. The backend uses it to isolate API configuration, logs, and request cancellation. Tabs on the same site in the same browser share this configuration; another browser or site origin has separate storage.
-- **Key storage:** provider requests go through this site’s backend. API keys are stored on that server and are accessible to its administrator. On the online demo, this means the hosted server; when self-hosting, it means your own server. The full saved key is not returned to the page. Missing configuration never uses the site owner’s key.
+- **Key storage:** provider requests go through this site’s backend. API keys are stored on that server and are accessible to its administrator. When self-hosting, that means your own server. The full saved key is not returned to the page. Missing configuration never uses the site owner’s key.
 - **Deleting a key:** use **AI API Settings → Clear Configuration** before clearing browser site data. Clearing browser data alone removes your access credential but does not delete the server’s configuration file.
 
 Runtime configurations and logs are excluded from Git. Logs redact common credential fields; see [server/](server/) for implementation and tests.
@@ -124,7 +113,7 @@ API Key: mock-key
 Model: mock-normal
 ```
 
-The mock also covers streaming, authentication errors, rate limits, timeouts, disconnects, malformed responses, and illegal actions. Model names are listed in [server/mockProvider.js](server/mockProvider.js). Use this with a locally running backend; the online demo cannot reach a mock server on your computer through its loopback address.
+The mock also covers streaming, authentication errors, rate limits, timeouts, disconnects, malformed responses, and illegal actions. Model names are listed in [server/mockProvider.js](server/mockProvider.js). Use this with a locally running backend.
 
 ### Project Structure
 
