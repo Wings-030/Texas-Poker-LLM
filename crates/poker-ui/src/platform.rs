@@ -39,16 +39,16 @@ impl SoundCue {
     }
 }
 
-/// Platform audio abstraction implemented separately by `poker-web` (`web-sys`)
-/// and `poker-desktop` (`rodio`).
+/// Platform audio abstraction implemented by `poker-web` (`web-sys` Web Audio)
+/// and mock sinks in tests.
 pub trait SoundSink {
     fn play(&self, cue: SoundCue);
 }
 
-/// Platform capabilities injected by `apps/web` and `apps/desktop` into `poker-ui`.
+/// Platform capabilities injected by `apps/web` (or test harnesses) into `poker-ui`.
 ///
 /// Keeping timers, audio, and asset URLs behind this trait ensures `poker-ui` stays
-/// 100% platform-agnostic with no `web-sys`, `tokio`, or `rodio` dependencies.
+/// platform-agnostic with no `web-sys` or `tokio` dependencies.
 pub trait PlatformServices: SoundSink {
     fn platform_name(&self) -> &'static str;
 
