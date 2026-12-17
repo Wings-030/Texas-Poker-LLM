@@ -8,7 +8,7 @@
 
 | Phase | 规格文档 | 核心交付 | 主要产物 | 状态 | 完成提交 |
 | :---: | --- | --- | --- | :---: | --- |
-| **P0** | [P0-foundation-prototype.md](P0-foundation-prototype.md) | Workspace 骨架、工具链锁定、Web 最小牌桌原型 | `Cargo.toml`、`apps/web`、`poker-ui`（原型） | `TODO` | — |
+| **P0** | [P0-foundation-prototype.md](P0-foundation-prototype.md) | Workspace 骨架、工具链锁定、Web 最小牌桌原型 | `Cargo.toml`、`apps/web`、`poker-ui`（原型） | `DONE` | `a6af97f` |
 | **P1** | [P1-core-engine.md](P1-core-engine.md) | 旧版规则 fixtures 冻结 + 纯 Rust 扑克核心引擎 | `tests/fixtures/core/`、`crates/poker-core` | `TODO` | — |
 | **P2** | [P2-local-ai-and-protocol.md](P2-local-ai-and-protocol.md) | 本地启发式 AI、蒙特卡洛胜率、前后端 DTO 与白名单视角 | `crates/poker-ai`、`crates/poker-protocol` | `TODO` | — |
 | **P3** | [P3-llm-and-http-server.md](P3-llm-and-http-server.md) | 纯 Rust 模拟服务、LLM 引擎、防 SSRF 传输与 Axum 13 接口 | `crates/poker-mock-provider`、`crates/poker-llm`、`apps/server` | `TODO` | — |
