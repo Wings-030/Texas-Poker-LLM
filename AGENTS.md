@@ -1,10 +1,10 @@
-# AGENTS.md — Texas Hold’em LLM (Rust + Dioxus Refactor)
+# AGENTS.md — Texas Hold’em LLM (Rust + Dioxus Web Refactor)
 
 Repository-level engineering constraints. Every agent working in this repository MUST follow these rules strictly.
 
 ## 1. Scope & Sources of Truth
 
-- **Goal**: Refactor the single-player No-Limit Texas Hold’em app **Texas Hold’em LLM** into a 100% pure Rust codebase shared across **Web (WASM)** and **Windows Desktop**.
+- **Goal**: Refactor the single-player No-Limit Texas Hold’em app **Texas Hold’em LLM** into a 100% pure Rust codebase targeting **Web (Dioxus WASM + Axum HTTP/SSE backend)**. Desktop/mobile native clients are **out of current scope** (do not add Windows Desktop, SQLite, or native audio crates).
 - **Authoritative Docs**: Follow `docs/RUST_DIOXUS_REFACTOR.md` for overall architecture and contracts, `docs/phases/README.md` and `docs/phases/P0-*.md`–`P7-*.md` for phase-by-phase execution scope and acceptance gates, and `docs/ART_DIRECTION.md` for visual/asset standards. If legacy `README` files conflict with source code (e.g., visitor keys stored in memory only), follow the source code and `docs/RUST_DIOXUS_REFACTOR.md`.
 - **Product Boundary**: Keep single-player virtual-chip gameplay (1–8 AI opponents; Quick Game and Single-Table Tournament). Do not introduce real-money gambling or authoritative multiplayer poker servers.
 - **License**: `AGPL-3.0-only`. Never alter the license, strip copyright notices, or add license-incompatible dependencies or unlicensed assets.
@@ -16,17 +16,16 @@ Repository-level engineering constraints. Every agent working in this repository
    - Do not add new `.js`, `.ts`, `.tsx`, or `.jsx` source files, handwritten JS bridge scripts, or new `npm` dependencies.
    - Reuse existing static assets only (`src/styles.css`, `public/art/`, `public/cards/`, `shared/ai-characters.json`). Web WASM loader glue is generated solely by `dx` / `wasm-bindgen` at build time and must not be hand-edited.
 2. **Fixed Stack Choices**:
-   - **UI & Clients**: Dioxus Web (WASM) + Dioxus Desktop (Windows WebView2).
-   - **Backend & LLM**: Axum + Tokio + Reqwest + Rustls.
-   - **Windows Storage**: **SQLite** with transactional commits (manage SQLite schema version independently from external `SaveData v1`).
+   - **Web UI Client**: Dioxus Web (WASM).
+   - **Backend & LLM**: Axum + Tokio + Reqwest + Rustls (`apps/server` + `crates/poker-llm`).
    - **Web Storage**: Pure Rust WASM crates (`rexie` / `indexed_db_futures` + `serde-wasm-bindgen`) directly accessing the existing IndexedDB (`solo-texas-holdem`, v1, object store `saves`, key `solo-texas-holdem-save`) as native JS objects.
-   - **Animations & Audio**: Measure layout rectangles via Dioxus `MountedEvent::get_client_rect()`; render card/chip flights declaratively in RSX + CSS custom properties / `@keyframes` (animate `transform` and `opacity` only); synthesize the 6 sound effects via `web-sys` (Web Audio) on Web and pure Rust native audio (`rodio`) on Windows.
+   - **Animations & Audio**: Measure layout rectangles via Dioxus `MountedEvent::get_client_rect()`; render card/chip flights declaratively in RSX + CSS custom properties / `@keyframes` (animate `transform` and `opacity` only); synthesize the 6 sound effects via pure Rust `web-sys` (Web Audio API).
    - **Mock LLM Provider**: Implement pure Rust `crates/poker-mock-provider` (Axum) in the workspace to replace `server/mockProvider.js`.
 3. **Architecture & Dependency Boundaries**:
-   - Strictly unidirectional: `apps/*` → `crates/*`. `poker-ui` depends on platform traits only and must never depend on `apps/web` or `apps/desktop`.
-   - Enable platform-specific Dioxus features only in `apps/web` and `apps/desktop`, and check/build them separately to prevent Cargo workspace feature unification from leaking native-only dependencies (`tokio`, SQLite, `rustls`, `rodio`) into `wasm32-unknown-unknown`.
+   - Strictly unidirectional: `apps/*` → `crates/*`. `poker-ui` depends on platform traits only and must never depend on `apps/web` or `apps/server`.
+   - Enable the Dioxus `web` feature only in `apps/web`, and check/build `poker-web` (`wasm32-unknown-unknown`) separately from native server crates to prevent Cargo workspace feature unification from leaking native-only dependencies (`tokio`, `reqwest`, `rustls`, `axum`) into `wasm32-unknown-unknown`.
    - `poker-core` must remain 100% pure and side-effect-free: no system clock, global RNG, env vars, network, filesystem, or UI access. Inject deck order, timestamps, and IDs from upper layers.
-   - Never hold Dioxus `Signal` read/write guards or SQLite transaction locks across `.await` points.
+   - Never hold Dioxus `Signal` read/write guards across `.await` points.
 
 ## 3. Domain & Security Invariants (Non-Negotiable)
 
@@ -39,7 +38,7 @@ Repository-level engineering constraints. Every agent working in this repository
 ### 3.2 HTTP API, Visitor Isolation & Security
 - **13 `/api/*` Endpoints**: Match `server/server.js` paths, status codes, JSON/SSE shapes, and error types. Preserve `X-Request-ID`, 2 MiB JSON body limit, and `Cache-Control: no-store` (plus `no-transform` for SSE streams).
 - **Visitor & Credential Isolation**: Enforce a 64-char lowercase hex `X-Poker-Client-Token` on all `/api/*` routes except `/api/health`, deriving `scope = SHA-256(token)` to isolate in-memory configs, request coordinators, and log directories. Never log, return, or persist raw tokens or full API keys. API keys live in process memory only and are never written to disk.
-- **SSRF & Transport Safety**: Allow public unicast IPs only by default. Validate **every** resolved IP for a target hostname, connect strictly to validated addresses while preserving original-hostname TLS verification, explicitly disable environment proxy bypass, and refuse 3xx redirects. `AI_ALLOW_PRIVATE_ENDPOINTS=true` is for trusted local testing only; desktop local-endpoint toggles must never be altered by imported saves.
+- **SSRF & Transport Safety**: Allow public unicast IPs only by default. Validate **every** resolved IP for a target hostname, connect strictly to validated addresses while preserving original-hostname TLS verification, explicitly disable environment proxy bypass, and refuse 3xx redirects. `AI_ALLOW_PRIVATE_ENDPOINTS=true` is for trusted local testing only.
 - **Concurrency Coordination**: Atomically register and release `(scope, gameId, characterId)` and `(scope, requestId)` across all return, error, panic, and cancellation paths. Return HTTP 409 `CONCURRENT_REQUEST` on conflicts.
 - **No Paid External API Calls**: Automated tests and local verification must use dummy tokens and `poker-mock-provider` only.
 
@@ -53,17 +52,17 @@ Repository-level engineering constraints. Every agent working in this repository
 - **Differential & Contract Testing**: Generate static fixtures from the legacy implementation first, then verify Rust against them. When behavior diverges, never silently weaken assertions—record the reproduction input and both outputs for the user to adjudicate.
 - **Build Hygiene**:
   - Configure root `Cargo.toml` `[profile.dev]` to trim debug symbols (e.g., `debug = "line-tables-only"`) and enable `[profile.dev.package."*"] opt-level = 1` to control `target/` growth and link times.
-  - Starting from `P0`, verify both Web (WASM) and Windows Desktop targets compile after every change.
+  - Starting from `P0`, verify the Web (`wasm32-unknown-unknown`) target compiles after every change.
 - **Required Phase Verification Gates (run before every commit)**:
   ```sh
   cargo fmt --all -- --check
-  cargo clippy --locked -p poker-core -p poker-ai -p poker-session -p poker-protocol -p poker-llm -p poker-server -p poker-mock-provider --all-targets -- -D warnings
-  cargo test --locked -p poker-core -p poker-ai -p poker-session -p poker-protocol -p poker-llm -p poker-server -p poker-mock-provider
+  cargo clippy --locked -p poker-core -p poker-ai -p poker-session -p poker-protocol -p poker-ui -p poker-llm -p poker-server -p poker-mock-provider --all-targets -- -D warnings
+  cargo clippy --locked -p poker-web --target wasm32-unknown-unknown -- -D warnings
+  cargo test --locked -p poker-core -p poker-ai -p poker-session -p poker-protocol -p poker-ui -p poker-llm -p poker-server -p poker-mock-provider
   cargo check --locked -p poker-web --target wasm32-unknown-unknown
-  cargo check --locked -p poker-desktop
   ```
   (Before all crates exist in early phases, run the corresponding subset for existing crates.)
-- **Honest Verification Reporting**: For UI, animation, audio, IndexedDB, or Windows packaging changes, explicitly separate automated checks passed from manual checks requiring user confirmation. Never claim unexecuted checks.
+- **Honest Verification Reporting**: For UI, animation, audio, IndexedDB, or Web deployment changes, explicitly separate automated checks passed from manual checks requiring user confirmation. Never claim unexecuted checks.
 
 ## 5. Git & Collaboration Rules
 

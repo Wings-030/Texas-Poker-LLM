@@ -1,7 +1,7 @@
-# Phase 2 — 本地 AI、胜率模拟与跨端协议契约（`poker-ai` & `poker-protocol`）
+# Phase 2 — 本地 AI、胜率模拟与前后端协议契约（`poker-ai` & `poker-protocol`）
 
 - **前置阶段**：P1 已放行
-- **目标**：实现本地启发式 AI 与蒙特卡洛胜率分析（`crates/poker-ai`），并建立前后端及双端共享的协议契约、角色定义加载与信息防泄露模型视角（`crates/poker-protocol`）。
+- **目标**：实现本地启发式 AI 与蒙特卡洛胜率分析（`crates/poker-ai`），并建立前后端共享的协议契约、角色定义加载与信息防泄露模型视角（`crates/poker-protocol`）。
 
 ## 1. 本阶段交付内容（In Scope）
 
@@ -9,7 +9,7 @@
    - 迁移 `odds.ts`：蒙特卡洛权益计算（平局权益 `1 / 并列人数`）、听牌/牌力分析、新手提示（`70` 次模拟）。严格仅使用本方底牌与公共牌抽样，禁止读取对手隐藏牌或剩余牌堆。
    - 迁移 `ai.ts`：三档难度启发式策略，保留 `30 / 65 / 110` 次模拟口径；支持注入确定性 RNG 与采样牌序，便于测试复现。
    - 性能基准测试：在 Release 构建下分别测量 2 / 6 / 9 人局翻牌前与河牌耗时（为后续 WASM 帧预算留基线数据）。
-2. **`crates/poker-protocol`（跨进程与跨端 DTO 唯一来源）**：
+2. **`crates/poker-protocol`（前后端跨进程 DTO 唯一来源）**：
    - 通过 `include_str!("../../../shared/ai-characters.json")` 加载并校验 8 名预设 AI 角色定义，作为角色 ID、默认性格与打法单一来源。
    - 配置与公开视图 DTO：`BackendConfigInput`、`PublicConfig`（含 `apiKeyConfigured`、`apiKeyPreview`，绝不包含完整 `apiKey`）。
    - 模型请求/响应/流式事件/结构化错误 DTO：`PokerAiRequest`、`DecisionResponse`、`AiStatusEvent`、`BackendError`、`LogSummary`、`ChatRequest`、`ChatResponse`、`HealthResponse`。
@@ -23,7 +23,7 @@
 
 - 不提升蒙特卡洛模拟次数或擅自改动 AI 难度曲线（保持与原版一致，优化留待后续单独评估）。
 - 不实现 HTTP 请求、SSE 解析、Axum 路由或日志落盘（留待 P3）。
-- 不把 `tokio`、`reqwest`、`rusqlite` 等原生依赖引入 `poker-ai` 或 `poker-protocol`（两者必须天然兼容 `wasm32-unknown-unknown`）。
+- 不把 `tokio`、`reqwest`、`axum` 等原生服务端依赖引入 `poker-ai` 或 `poker-protocol`（两者必须天然兼容 `wasm32-unknown-unknown`）。
 
 ## 3. 旧版只读参考
 
@@ -36,10 +36,10 @@
 
 ```sh
 cargo fmt --all -- --check
-cargo clippy --locked -p poker-core -p poker-ai -p poker-protocol -p poker-ui -p poker-desktop --all-targets -- -D warnings
-cargo test --locked -p poker-core -p poker-ai -p poker-protocol
+cargo clippy --locked -p poker-core -p poker-ai -p poker-protocol -p poker-ui --all-targets -- -D warnings
+cargo clippy --locked -p poker-web --target wasm32-unknown-unknown -- -D warnings
+cargo test --locked -p poker-core -p poker-ai -p poker-protocol -p poker-ui
 cargo check --locked -p poker-web --target wasm32-unknown-unknown
-cargo check --locked -p poker-desktop
 ```
 
 ## 5. 项目经理（人工）放行清单

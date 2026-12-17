@@ -42,17 +42,17 @@
 
 ```sh
 cargo fmt --all -- --check
-cargo clippy --locked -p poker-core -p poker-ui -p poker-desktop --all-targets -- -D warnings
-cargo test --locked -p poker-core
+cargo clippy --locked -p poker-core -p poker-ui --all-targets -- -D warnings
+cargo clippy --locked -p poker-web --target wasm32-unknown-unknown -- -D warnings
+cargo test --locked -p poker-core -p poker-ui
 cargo check --locked -p poker-web --target wasm32-unknown-unknown
-cargo check --locked -p poker-desktop
 ```
 
 ## 5. 项目经理（人工）放行清单
 
 - [ ] 所有旧版规则测试均已在 `poker-core` 中找到对应 Rust 测试项（附映射清单）。
 - [ ] Fixtures 差分测试与 `proptest` 全部通过；如有旧版规则差异已书面汇报并获 PM 裁决。
-- [ ] `poker-core` 保持纯计算，WASM 与 Desktop 目标均保持可编译。
+- [ ] `poker-core` 保持纯计算，原生测试与 Web（`wasm32-unknown-unknown`）目标均保持可编译。
 
 ## 6. 建议提交
 

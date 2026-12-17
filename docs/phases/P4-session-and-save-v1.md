@@ -5,7 +5,7 @@
 
 ## 1. 本阶段交付内容（In Scope）
 
-1. **平台抽象 Trait（供 `apps/web` 与 `apps/desktop` 实现）**：
+1. **平台抽象 Trait（供 `apps/web` 与单元测试实现）**：
    - `AiGateway`（配置读写清、模型列表、测连、决策事件流、取消、stale、聊天、日志）。
    - `SaveStore`（读取快照、串行写入完整快照、导入/导出桥接）。
    - `TableEffects`（播放动画计划、取消、清理、完成通知、6 种音效）。
@@ -25,8 +25,8 @@
 
 ## 2. 禁止越界（Out of Scope）
 
-- `poker-session` 禁止直接依赖 `web-sys`、`rexie`、`rusqlite`、`axum`、`reqwest` 或 Dioxus 组件；必须能在原生 `cargo test` 与 `wasm32-unknown-unknown` 双端编译通过。
-- 不实现具体 IndexedDB 或 SQLite IO（留待 P6）。
+- `poker-session` 禁止直接依赖 `web-sys`、`rexie`、`axum`、`reqwest` 或 Dioxus 组件；必须能在原生 `cargo test` 与 `wasm32-unknown-unknown` 目标均编译通过。
+- 不实现具体 IndexedDB IO（留待 P6）。
 - 不实现完整 Dioxus 页面（留待 P5）。
 
 ## 3. 旧版只读参考
@@ -40,10 +40,10 @@
 
 ```sh
 cargo fmt --all -- --check
-cargo clippy --locked -p poker-core -p poker-ai -p poker-protocol -p poker-session -p poker-llm -p poker-server -p poker-mock-provider -p poker-ui -p poker-desktop --all-targets -- -D warnings
-cargo test --locked -p poker-core -p poker-ai -p poker-protocol -p poker-session -p poker-llm -p poker-server -p poker-mock-provider
+cargo clippy --locked -p poker-core -p poker-ai -p poker-protocol -p poker-session -p poker-llm -p poker-server -p poker-mock-provider -p poker-ui --all-targets -- -D warnings
+cargo clippy --locked -p poker-web --target wasm32-unknown-unknown -- -D warnings
+cargo test --locked -p poker-core -p poker-ai -p poker-protocol -p poker-session -p poker-llm -p poker-server -p poker-mock-provider -p poker-ui
 cargo check --locked -p poker-web --target wasm32-unknown-unknown
-cargo check --locked -p poker-desktop
 ```
 
 ## 5. 项目经理（人工）放行清单
