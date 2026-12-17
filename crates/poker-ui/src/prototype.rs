@@ -190,10 +190,9 @@ struct PlatformContext {
     services: Rc<dyn PlatformServices>,
 }
 
-/// Root component for the Phase 0 dual-target poker table prototype.
+/// Root component for the Phase 0 Web poker table prototype.
 ///
-/// Both `apps/web` and `apps/desktop` mount this exact component with their
-/// platform-specific [`PlatformServices`] implementation.
+/// `apps/web` mounts this component with its [`PlatformServices`] implementation.
 #[component]
 pub fn PokerPrototypeApp(platform: PlatformHandle) -> Element {
     let platform = platform.0;
@@ -213,7 +212,7 @@ pub fn PokerPrototypeApp(platform: PlatformHandle) -> Element {
     let mut active_task = use_signal(|| Option::<Task>::None);
     let mut demo_log = use_signal(|| {
         vec![format!(
-            "已启动 {} P0 双端原型（纯 Rust RSX + CSS 动画）",
+            "已启动 {} P0 Web 原型（纯 Rust RSX + CSS 动画）",
             platform.platform_name()
         )]
     });
@@ -476,7 +475,7 @@ pub fn PokerPrototypeApp(platform: PlatformHandle) -> Element {
             header { class: "site-header",
                 div { class: "brand",
                     span { "♠" }
-                    strong { "Texas Hold’em LLM · P0 双端原型" }
+                    strong { "Texas Hold’em LLM · P0 Web 原型" }
                 }
                 div { class: "header-actions",
                     span { class: "p0-badge", "运行端：{platform.platform_name()}" }
@@ -581,7 +580,7 @@ pub fn PokerPrototypeApp(platform: PlatformHandle) -> Element {
 
                             div { class: "p0-ime-row",
                                 label { class: "p0-ime-field",
-                                    span { "中文输入法验证框（测试 Web 与 WebView2 正常拼写输入）" }
+                                    span { "中文输入法验证框（测试浏览器内中文拼写与回显）" }
                                     input {
                                         r#type: "text",
                                         value: "{current_ime}",
@@ -648,7 +647,7 @@ pub fn PokerPrototypeApp(platform: PlatformHandle) -> Element {
             }
 
             footer {
-                "Texas Hold’em LLM · Phase 0 Dual-Target Prototype (100% Pure Rust + Dioxus · AGPL-3.0-only)"
+                "Texas Hold’em LLM · Phase 0 Web Prototype (100% Pure Rust + Dioxus Web · AGPL-3.0-only)"
             }
         }
     }

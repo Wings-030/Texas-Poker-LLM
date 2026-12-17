@@ -3,11 +3,6 @@ resolver = "2"
 members = [
     "crates/poker-ui",
     "apps/web",
-    "apps/desktop",
-]
-default-members = [
-    "crates/poker-ui",
-    "apps/desktop",
 ]
 
 [workspace.package]
@@ -19,8 +14,6 @@ rust-version = "1.100.1"
 [workspace.dependencies]
 dioxus = { version = "0.7.10", default-features = false }
 gloo-timers = { version = "0.3", features = ["futures"] }
-rodio = { version = "0.23", default-features = false, features = ["playback"] }
-tokio = { version = "1", default-features = false, features = ["time"] }
 web-sys = "0.3"
 
 [profile.dev]
