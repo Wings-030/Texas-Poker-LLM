@@ -5,7 +5,7 @@ Repository-level engineering constraints. Every agent working in this repository
 ## 1. Scope & Sources of Truth
 
 - **Goal**: Refactor the single-player No-Limit Texas Hold’em app **Texas Hold’em LLM** into a 100% pure Rust codebase shared across **Web (WASM)** and **Windows Desktop**.
-- **Authoritative Docs**: Follow `docs/RUST_DIOXUS_REFACTOR.md` for architecture, contracts, and phase planning, and `docs/ART_DIRECTION.md` for visual/asset standards. If legacy `README` files conflict with source code (e.g., visitor keys stored in memory only), follow the source code and `docs/RUST_DIOXUS_REFACTOR.md`.
+- **Authoritative Docs**: Follow `docs/RUST_DIOXUS_REFACTOR.md` for overall architecture and contracts, `docs/phases/README.md` and `docs/phases/P0-*.md`–`P7-*.md` for phase-by-phase execution scope and acceptance gates, and `docs/ART_DIRECTION.md` for visual/asset standards. If legacy `README` files conflict with source code (e.g., visitor keys stored in memory only), follow the source code and `docs/RUST_DIOXUS_REFACTOR.md`.
 - **Product Boundary**: Keep single-player virtual-chip gameplay (1–8 AI opponents; Quick Game and Single-Table Tournament). Do not introduce real-money gambling or authoritative multiplayer poker servers.
 - **License**: `AGPL-3.0-only`. Never alter the license, strip copyright notices, or add license-incompatible dependencies or unlicensed assets.
 - **Legacy Code Protection**: Until migration sign-off is complete, existing `src/`, `server/`, and `package.json` are read-only behavioral references and fixture sources. **Do not modify or prematurely delete legacy source files** unless explicitly instructed by the user.
@@ -45,7 +45,11 @@ Repository-level engineering constraints. Every agent working in this repository
 
 ## 4. Engineering & Build Discipline
 
-- **Phased Delivery**: Execute `P0 → P9` strictly in order as defined in `docs/RUST_DIOXUS_REFACTOR.md`. Deliver one phase or user-scoped task at a time; never dump thousands of unverified lines across multiple phases.
+- **Phase-Driven Development Protocol (Mandatory)**:
+  1. **Execute Strictly in Order (`P0 → P7`)**: Follow the phase roadmap in `docs/phases/README.md`. Never skip prerequisites or start the next phase until the current phase passes all automated gates and receives explicit user (PM) sign-off.
+  2. **Read Before Coding**: Before writing code for any phase, read its dedicated specification (`docs/phases/P<n>-*.md`) in full and confirm its **In Scope**, **Out of Scope**, and **Verification Gates**.
+  3. **Strict Scope Containment**: Deliver only the current phase (or a user-scoped sub-task within it). Never silently implement future-phase features or dump thousands of unverified lines across multiple phases.
+  4. **Mandatory Phase Exit Loop**: At the end of every phase: (a) run all automated gates listed in that phase's spec, (b) present a clear report separating automated results from the PM manual acceptance checklist, (c) update the phase status and commit hash in `docs/phases/README.md` upon completion, and (d) wait for user sign-off before advancing to `P<n+1>`.
 - **Differential & Contract Testing**: Generate static fixtures from the legacy implementation first, then verify Rust against them. When behavior diverges, never silently weaken assertions—record the reproduction input and both outputs for the user to adjudicate.
 - **Build Hygiene**:
   - Configure root `Cargo.toml` `[profile.dev]` to trim debug symbols (e.g., `debug = "line-tables-only"`) and enable `[profile.dev.package."*"] opt-level = 1` to control `target/` growth and link times.
