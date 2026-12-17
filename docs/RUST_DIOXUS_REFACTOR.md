@@ -1,12 +1,12 @@
 # Texas Hold’em LLM · Rust + Dioxus 重构方案
 
-> 2026-12-16 · 基线 `main@fc8af4b` · 设计提案，尚未实施
+> 2026-12-17 修订 · 基线 `main@fc8af4b` · 设计提案，尚未实施
 >
-> 首发目标为 Web 和 Windows。先证明两端能共用一张牌桌，再迁移规则和 LLM，最后替换旧版入口。现有 React + Express 版本在迁移期间继续作为可运行的对照版本。
+> 首发目标为 Web 和 Windows，**源码坚持 100% 纯 Rust（零手写 JS/TS 业务代码，最终彻底移除 Node.js 依赖）**。先证明两端能共用一张牌桌，再迁移规则和 LLM，最后替换旧版入口。现有 React + Express 版本仅在迁移对照期保留。
 
 ## 1. 决策与范围
 
-**建议采用 Cargo workspace、Dioxus Web / Desktop、Axum、Tokio、Reqwest + Rustls 和 SQLite。** 牌局始终在玩家设备上推进。网页把模型请求交给同源 Axum 服务，Windows 进程直接调用同一个 Rust 模型服务库。用户关闭模型后，已安装的桌面版应能断网完成整场锦标赛。
+**建议采用 Cargo workspace、Dioxus Web / Desktop、Axum、Tokio、Reqwest + Rustls 和 SQLite。** 牌局始终在玩家设备上推进。网页把模型请求交给同源 Axum 服务，Windows 进程直接调用同一个 Rust 模型服务库。用户关闭模型后，已安装的桌面版应能断网完成整场锦标赛。仓库内除复用既有 CSS 样式与静态美术外不手写任何 JS/TS（Web 端加载 `.wasm` 的底层引导文件由 `dx` / `wasm-bindgen` 构建期自动生成，无需人工维护）。
 
 这项重写最有价值的交付是两端共用同一套规则、决策校验和牌桌界面。当前引擎只有 769 行，单靠计算提速很难抵消重写成本。排期应优先验证两端动画、旧局续玩和请求取消。胜率计算是否需要并行化由实测决定。
 
@@ -53,7 +53,7 @@ Dioxus Web (WASM)                              Dioxus Desktop (WebView)
 
 图中两个进程分别管理配置和请求。桌面版无需本地 HTTP 监听端口。Web 继续使用可独立部署的 HTTP 接口，方便旧前端直连新服务逐步切换。采用客户端渲染，首版无需 SSR、Hydration 或远程驱动牌桌。
 
-[Dioxus](https://github.com/DioxusLabs/dioxus) 提供 Web 和桌面渲染目标。[Desktop 渲染器](https://docs.rs/dioxus-desktop/latest/dioxus_desktop/) 使用系统 WebView。当前牌桌依赖 CSS 布局与 DOM 坐标，因此选择 WebView。桌面业务逻辑运行在原生 Rust 进程，浏览器 DOM 绑定只在 Web 编译目标可用。首个原型必须跑通两种调用路径。
+[Dioxus](https://github.com/DioxusLabs/dioxus) 提供 Web 和桌面渲染目标。[Desktop 渲染器](https://docs.rs/dioxus-desktop/latest/dioxus_desktop/) 使用系统 WebView。当前牌桌依赖 CSS 布局与元素坐标，因此选择 WebView。布局测量通过 Dioxus 原生 `MountedEvent::get_client_rect()` 完成，动画与音频分别以纯 Rust 声明式 RSX + CSS 关键帧及平台原生音频库实现，不引入手写 JS 桥接脚本。首个原型必须跑通双端渲染、测量与音频路径。
 
 ### 3.1 建议目录与依赖方向
 
@@ -65,11 +65,12 @@ crates/
   poker-protocol/    配置公开视图、模型请求、响应事件与错误 DTO
   poker-session/     回合调度、统计、存档 v1、平台接口 → core、ai、protocol
   poker-llm/         提示词、解析、重试、协调器、原生传输 → protocol
-  poker-ui/          RSX、页面、语言、动画计划 → session、protocol
+  poker-ui/          RSX、页面、语言、声明式动画层与布局坐标缓存 → session、protocol
+  poker-mock-provider/  纯 Rust（Axum）本地模拟 LLM 服务，替代原 mockProvider.js
 apps/
-  web/               Dioxus Web、IndexedDB、Fetch 流读取、DOM 适配
+  web/               Dioxus Web、纯 Rust IndexedDB（web-sys/rexie）、Fetch 流读取、Web Audio（web-sys）
   server/            Axum 路由、访客隔离、日志目录、静态资源 → llm
-  desktop/           Dioxus Desktop、SQLite、文件对话框、WebView 桥 → llm
+  desktop/           Dioxus Desktop、SQLite、文件对话框、原生音频合成（rodio）→ llm
 tests/fixtures/       跨语言牌局、存档、模型和接口样例
 shared/               保留 ai-characters.json 单一来源
 public/               复用 art/ 和 cards/
@@ -81,6 +82,7 @@ public/               复用 art/ 和 cards/
 - 存档编解码先放在 session，IndexedDB 和 SQLite 分别放在入口。增加第三种平台后再考虑提取独立存储库。新平台必须实现相同的读写、失败恢复和导入导出测试。
 - Web 的异步接口允许本地非 Send 任务，原生端通过消息通道交付结果。不要跨 await 持有 Dioxus Signal 的读写借用或数据库事务。Tokio、Rustls、SQLite 均限原生目标。
 - 首次双端原型通过后锁定 Rust 工具链、Dioxus 库与 dx CLI 配套版本，提交 Cargo.lock。将各入口的构建参数写入脚本，CI 使用锁定版本复现。
+- **开发期编译提速与磁盘控制**：在根 `Cargo.toml` 为 `[profile.dev]` 配置 `debug = "line-tables-only"`（或 `debug = 0`）并为 `[profile.dev.package."*"]` 设置 `opt-level = 1`，显著减小 `target/` 体积并加速增量链接；Windows 本地开发建议启用 `rust-lld` 链接器并按需通过 `CARGO_TARGET_DIR` 将构建缓存移至空间充裕磁盘，平时按单目标增量检查，阶段验收时再全目标构建。
 
 ### 3.2 会话层对外接口
 
@@ -89,7 +91,7 @@ public/               复用 art/ 和 cards/
 | `GameSession.dispatch(command)` | 唯一状态写入口，返回新快照、展示事件和待执行任务 | 纯 Rust，UI、计时器和模型都提交命令 |
 | `AiGateway` | 配置、模型列表、测试、决策事件流、取消、过期标记、聊天、日志 | Web 用 HTTP，Windows 进程内服务与通道 |
 | `SaveStore` | 加载、按顺序提交完整快照、报告失败、重试 | IndexedDB 事务或 SQLite 事务 |
-| `TableEffects` | 播放、取消、清理、完成通知 | DOM / WebView，测试可用即时完成实现 |
+| `TableEffects` | 驱动 RSX 动画队列、取消、清理、完成通知与 6 种音效 | 纯 Rust 声明式 RSX + CSS 动画；Web 用 `web-sys` 音频，Windows 用 `rodio` 原生音频，测试用即时完成实现 |
 | `Clock / DeckSource` | 毫秒时间、牌序、可控延迟 | 生产适配器与固定测试输入 |
 
 ## 4. 游戏规则、策略与异步调度
@@ -178,7 +180,7 @@ public/               复用 art/ 和 cards/
 - 保持 `X-Request-ID`、2 MiB JSON 请求体上限与访客响应 `no-store`。流式响应保留 `no-transform`。测试不同访客使用相同请求 ID 和角色 ID 时互不干扰。配置首次切换、进程重启或回滚后可能需要重新输入。首版按单实例部署，避免多进程间配置和取消索引不一致。
 - Web 只在服务进程内保存模型密钥，Windows 默认也只存进程内存。SQLite、JSON、前端调试状态和日志不得包含完整密钥或访问令牌。若日后提供“记住密钥”，另接系统凭据存储。日志保留目录、下载和清理行为，验证自定义头、嵌套字段和错误内容脱敏。详细日志可能包含牌局和提示词，设置页需明确说明。
 - 对照[现有传输层](../server/providerTransport.js)，默认仅允许公网目标，禁止跟随重定向。域名的全部解析结果须符合策略，实际连接只使用已验证的地址，保留原域名的 TLS 校验。可用 [Reqwest ClientBuilder](https://docs.rs/reqwest/latest/reqwest/struct.ClientBuilder.html#method.resolve_to_addrs) 的地址覆盖或受控解析器，显式处理代理，禁止默认环境代理绕开目标策略。直写 IP 同样校验。用模拟解析器和本地测试覆盖混合地址、地址变更及重定向。
-- `AI_ALLOW_PRIVATE_ENDPOINTS=true` 仅用于可信本地环境，不能随生产配置开启。桌面若需本机模型，提供独立显式选项，禁止随存档导入改变网络策略。测试使用虚构令牌与 [mockProvider](../server/mockProvider.js)，不访问真实付费模型。
+- `AI_ALLOW_PRIVATE_ENDPOINTS=true` 仅用于可信本地环境，不能随生产配置开启。桌面若需本机模型，提供独立显式选项，禁止随存档导入改变网络策略。测试使用虚构令牌与纯 Rust `poker-mock-provider`（迁移对照期可交叉核对原 [mockProvider](../server/mockProvider.js)），不访问真实付费模型。
 
 ## 6. 存档、回放与统计
 
@@ -188,7 +190,7 @@ public/               复用 art/ 和 cards/
 
 | 平台 | 读取与写入方案 | 失败行为 |
 | --- | --- | --- |
-| Web | 复用 [原有存储](../src/storage/localStorage.ts) 的 IndexedDB 数据库 `solo-texas-holdem`、版本 1、对象仓库 `saves`、键 `solo-texas-holdem-save`。继续写 JS 对象，不能直接写 JSON 字符串、Map 或 BigInt | 打开失败或事务终止时保留原数据，提示重试。仅在确认无记录时检查同名 localStorage 旧档 |
+| Web | 使用纯 Rust WASM crate（`rexie` / `indexed_db_futures` + `serde-wasm-bindgen`，零手写 JS）复用 [原有存储](../src/storage/localStorage.ts) 的 IndexedDB 数据库 `solo-texas-holdem`、版本 1、对象仓库 `saves`、键 `solo-texas-holdem-save`。直接序列化为原生 JS 对象入库，不写 JSON 字符串、Map 或 BigInt | 打开失败或事务终止时保留原数据，提示重试。仅在确认无记录时检查同名 localStorage 旧档 |
 | Windows | 建议在用户应用数据目录创建 SQLite。单行保存 v1 JSON、修订号、更新时间，事务中替换快照。SQLite schema 版本与对外 JSON 版本分开 | 写入失败回滚，保留内存局和上次成功快照。退出时等待队列清空，失败提供导出 |
 | 跨端 | 显式导出 JSON 文件再在另一端导入。完整校验与预览后替换，保留上一份可恢复快照 | 版本未知、牌序非法、座位引用错误或金额越界时显示具体问题，原局保持不变 |
 
@@ -212,7 +214,7 @@ public/               复用 art/ 和 cards/
 
 ### 7.1 从一张牌桌验证跨端可行性
 
-首个原型使用同一组固定快照，渲染 2 人与 9 人牌桌、一个操作区和一次加注收池。在 Web 与 Windows 同时验证坐标测量、页面缩放、中途取消、中文输入和静态资源打包。若 WebView 逐个查询元素导致动画错位，优先改用单次桥接批量测量和播放，原型通过后再迁移其他页面。
+首个原型使用同一组固定快照，渲染 2 人与 9 人牌桌、一个操作区和一次加注收池。在 Web 与 Windows 同时验证 `MountedEvent::get_client_rect()` 坐标缓存、RSX + CSS 变量飞行动画、页面缩放、中途取消、中文输入、原生/Web 音频与静态资源打包。确认纯 Rust 声明式动画在 WebView2 下坐标准确且无明显掉帧后，再迁移其他页面。
 
 | React 入口 | Dioxus 设计 | 人工验收重点 |
 | --- | --- | --- |
@@ -224,14 +226,14 @@ public/               复用 art/ 和 cards/
 
 根级 context 提供会话入口和平台适配器。用细分 signal 管理牌桌、设置、流式文本和弹窗状态，用派生值计算合法动作。流式文本分批刷新独立区域，不能触发整桌重新发牌。页面切换统一走会话退出逻辑，禁止页面挂载自动发起第二个模型请求。沿用[美术说明](ART_DIRECTION.md)、[大厅参考](previews/lobby.jpg)和[牌桌参考](previews/table.jpg)，迁移前另留一份固定窗口尺寸的基线截图。
 
-### 7.2 动画执行约定
+### 7.2 纯 Rust 动画与音效执行约定
 
-[原动画](../src/utils/tableAnimations.ts)依赖 DOM 位置、临时元素、队列与取消。[音效](../src/utils/sound.ts)使用 Web Audio 动态合成。建议 Rust 生成播放计划，保留一个很薄的静态 JS 模块执行 DOM 和 Web Audio 操作。传递结构化数据，禁止拼接模型文本或用户输入作为脚本。桥接层不持有游戏状态。
+[原动画](../src/utils/tableAnimations.ts)依赖命令式 DOM 节点与 Web Animations API，[音效](../src/utils/sound.ts)使用 Web Audio 合成 6 种短音。重构后**彻底移除手写 JS 模块**，全部改由纯 Rust 实现：
 
-1. 事件序列涵盖发底牌、下注、弃牌、收筹码、翻公共牌、分池派奖。每项附局内序号、座位 ID、金额和允许展示的牌面。一个动作产生多个边池时逐池对照 `awards`。
-2. DOM 更新并完成布局后，在同一帧读取桌面、目标座位和底池矩形，统一转换为动画层局部坐标。写入集中到下一批，优先使用 transform 与 opacity。窗口变化时取消旧路径并同步到最终视图。
-3. 延用正常速度 1、快速 0.52、即时或关闭动画为 0，尊重减少动态效果偏好。关闭动画仍触发同样的完成通知。播放失败、元素缺失或页面退出都清除临时节点和计时器。
-4. 首次用户操作后初始化音频，播放失败不阻塞游戏。验收发牌、下注、收池、翻牌、弃牌、获胜六种声音及静音设置。Windows 打包后断网检查所有资源可用。
+1. **事件与坐标缓存**：会话层生成结构化事件序列（发底牌、下注、弃牌、收筹码、翻公共牌、分池派奖，每项附局内序号、座位 ID、金额与允许展示的牌面；多边池逐池对照 `awards`）。牌桌、各座位与底池节点在 `onmounted` 与窗口尺寸变化时调用 Dioxus 纯 Rust `MountedEvent::get_client_rect()`，统一换算为动画层局部坐标并缓存在 Rust 状态中。
+2. **纯 RSX 声明式飞行层**：不再命令式插入 DOM 节点。动画层直接在 RSX 中渲染 `Signal<Vec<FlyingItem>>`（飞牌与筹码叠），将起止局部坐标与耗时写入内联 CSS 自定义属性（`--from-x / --from-y / --to-x / --to-y / --duration`），由纯 CSS `@keyframes`（仅动画 `transform` 与 `opacity`）平滑执行。窗口变化、取消或页面退出时直接清空 `Signal` 并取消 Rust 异步等待任务，确保无残留节点且立即同步到终态。
+3. **速度与无障碍**：沿用正常速度 `1`、快速 `0.52`、即时或关闭动画为 `0`，尊重 `prefers-reduced-motion`。关闭动画或跳过时仍触发同样的完成通知，保证会话锁必然释放。
+4. **纯 Rust 音频合成**：实现相同的 6 种短促提示音（`deal-card` 260Hz、`chip-bet` 360Hz、`chips-to-pot` 420Hz、`card-flip` 300Hz、`fold` 190Hz、`win-pot` 520Hz 三角波，时长 ~95ms 指数衰减）。Web 端通过纯 Rust `web-sys` 调 `AudioContext` / `OscillatorNode` / `GainNode`（首次点击解锁）；Windows 桌面端通过纯 Rust 原生音频库（如 `rodio`）直接合成输出，绕开 WebView 自动播放限制。音频初始化或播放失败均静默降级，不阻塞牌局。Windows 打包后断网检查所有静态资源与音效可用。
 
 ## 8. 交付顺序和投入
 
@@ -242,7 +244,7 @@ public/               复用 art/ 和 cards/
 | P0 | 固定旧版契约、建立 workspace、双端牌桌原型 | 同一份 RSX 可在两端发牌、下注、收池和取消，确定工具链 | 1～2 |
 | P1 | core、结算、锦标赛、回放快照 | 固定牌序逐动作一致，规则回归与守恒测试通过 | 3～4 |
 | P2 | 本地 AI、胜率、模型视角 | 固定抽样可重放，模型输入不含其他人的底牌 | 1～2 |
-| P3 | llm、Axum、配置、日志、取消 | 旧前端可接新 API，13 个接口与异常流契约通过 | 4～6 |
+| P3 | llm、Axum、配置、日志、取消、`poker-mock-provider` | 旧前端可接新 API，13 个接口与纯 Rust 模拟服务异常流契约通过 | 4～6 |
 | P4 | Dioxus 外壳、大厅、设置、双语和资源 | 两种模式能从大厅开局，配置表单与日志可用 | 3～4 |
 | P5 | 会话调度、完整牌桌、模型接入 | 能完成快速局和锦标赛，取消和重开无重复行动 | 2～3 |
 | P6 | 完整动画、音效、响应式布局 | 多人边池派奖、降动效、窗口缩放和中断恢复通过 | 2～4 |
@@ -258,12 +260,12 @@ P0 完成后先按桥接难度复估 P6 和 P9。P1 与 P3 在固定请求样例
 
 | 触发条件 | 影响 | 处理与放行条件 |
 | --- | --- | --- |
-| 双端元素坐标不一致或桥接延迟明显 | 筹码落点错误、提前翻牌 | 在 P0 固定窗口与缩放重现，批量测量，同一快照核对。基本过渡未通过前不扩展动画 |
+| 双端 `get_client_rect()` 坐标缓存滞后或缩放偏移 | 筹码落点错误、提前翻牌 | 在 P0 固定窗口与 125%/150% 缩放重现，挂载与 resize 刷新缓存，同一快照核对。基本过渡未通过前不扩展动画 |
 | 旧档可加载但续玩不同 | 下注权、牌序和统计漂移 | 从第一个差异动作定位 DTO 或规则，保留原档，双向往返通过后再切换 |
 | 模型取消与返回竞争 | 重复下注或挂起 | 强制调度交错，单一提交权、资源释放和超时测试必须通过 |
 | WASM 加载或胜率模拟拖慢交互 | 首屏变慢、操作延迟 | 与同机旧构建比较，分别分析资源下载、启动与计算，按瓶颈优化 |
 | 新服务更改访客边界 | 配置、日志或取消串访客 | 用双访客契约测试阻止发布，保留旧服务回切入口 |
-| 旧版测试仍依赖 Node | 无法完全移除旧工具链 | 先保留对照工程，最后迁移模拟服务和覆盖清单，区分开发工具与运行时依赖 |
+| 迁移期仍依赖旧版 Node 模拟服务或测试 | 无法彻底清空 Node/JS 工具链 | 在 P3 落地纯 Rust `poker-mock-provider` 并在 P1 固化静态 JSON fixtures，验收完成后一次性移除所有 JS/TS 与 `package.json` |
 
 ## 9. 验收、发布与回退
 
@@ -275,7 +277,7 @@ P0 完成后先按桥接难度复估 P6 和 P9。P1 与 P3 在固定请求样例
 | --- | --- | --- |
 | 规则差分 | 用旧引擎生成固定牌序、时间、玩家配置、命令和每步预期快照，提交为 fixtures | 每步合法动作、行动席、扣款、底池、发牌、结算和排名一致 |
 | 属性测试 | Proptest 生成合法行动序列和边界筹码，失败保留最小反例及种子 | 无负筹码、重复发牌、越权操作、筹码增减或无法推进的非终态 |
-| 模型契约 | 复用模拟服务正常、Markdown、流、推理、401、404、429、500、超时、断流、乱码、非法动作和金额场景 | 核对请求次数、事件顺序、终态、回退、取消与日志脱敏 |
+| 模型契约 | 使用纯 Rust `poker-mock-provider`（对照原 `mockProvider.js`）覆盖正常、Markdown、流、推理、401、404、429、500、超时、断流、乱码、非法动作和金额场景 | 核对请求次数、事件顺序、终态、回退、取消与日志脱敏 |
 | 存档 | v1 双向样例、事务失败、连续写入和导入覆盖 | 历史与统计不重复，下一动作和下一张公共牌一致 |
 | 集成 | 旧 UI + 新 API、新 UI + 旧 API、新 UI + 新 API、桌面进程内服务 | 同样的固定输入得到同样的最终动作及错误展示 |
 
@@ -284,7 +286,7 @@ P0 完成后先按桥接难度复估 P6 和 P9。P1 与 P3 在固定请求样例
 ```sh
 cargo fmt --all -- --check
 cargo test --locked -p poker-core -p poker-ai -p poker-session -p poker-protocol
-cargo test --locked -p poker-llm -p poker-server
+cargo test --locked -p poker-llm -p poker-server -p poker-mock-provider
 cargo check --locked -p poker-web --target wasm32-unknown-unknown
 cargo check --locked -p poker-desktop
 ```
@@ -305,6 +307,6 @@ cargo check --locked -p poker-desktop
 2. Web 先切 API，旧 UI 验证配置、模型调用和日志后再切静态资源。保持同源和 `/api` 路由优先级，SPA 回退只用于页面。反向代理关闭决策流缓冲，超时覆盖实际重试路径。切换前明确告知访客需要重新配置密钥。
 3. 出现筹码差异、重复行动、无法续玩、访客串用或持续流异常时停止发布。UI 故障先回切旧静态资源，服务故障切回旧进程。暂停写入并导出当前快照，优先用通过往返验证的最新 v1 存档恢复，禁止用空档或备份静默覆盖新进度。
 4. Windows 单独发布。首次从浏览器迁入通过 JSON 完成。后续升级前保存可恢复快照，遇到 SQLite 版本不兼容时恢复兼容副本或导入 v1，保留原数据库。
-5. 新旧双向存档、回滚演练和人工验收全部完成后，再单独提交旧工程清理。移除 Node 依赖前确认模拟服务、测试样例生成和启动脚本均有替代路径。
+5. 新旧双向存档、回滚演练和人工验收全部完成后，再单独提交旧工程清理，移除 `src/`、`server/`、`package.json`、`package-lock.json`、Vite/TS 配置与全部 Node.js 依赖，仓库最终保持 100% 纯 Rust 源码（配静态 CSS 与美术资源）。
 
 **首个可演示里程碑**　同一份固定牌局在浏览器和 Windows 各完成一次加注、收池、取消动画及恢复。交付两端构建记录、截图、同一份牌局快照和 P0 复估结果。通过后再投入完整界面迁移。
