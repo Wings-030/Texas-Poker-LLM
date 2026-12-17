@@ -81,7 +81,7 @@ public/                 复用 art/ 和 cards/
 - `poker-protocol` 只含前后端跨进程契约。完整密钥、底牌全集、牌堆和连接对象不能成为公开响应字段。角色 ID 由共享 JSON 校验，角色修改无需同步两份常量。
 - 存档编解码先放在 `poker-session`，IndexedDB 适配器放在 `apps/web`。Web 的异步接口允许本地非 `Send` 任务，严禁跨 `await` 持有 Dioxus `Signal` 的读写借用。
 - 首次 Web 原型通过后锁定 Rust 工具链、Dioxus 库与 `dx` CLI 配套版本，提交 `Cargo.lock`。将构建参数写入脚本，CI 使用锁定版本复现。
-- **开发期编译提速与磁盘控制**：在根 `Cargo.toml` 为 `[profile.dev]` 配置 `debug = "line-tables-only"`（或 `debug = 0`）并为 `[profile.dev.package."*"]` 设置 `opt-level = 1`，显著减小 `target/` 体积并加速增量链接；按需通过 `CARGO_TARGET_DIR` 将构建缓存移至空间充裕磁盘。
+- **开发期编译提速与磁盘控制**：在根 `Cargo.toml` 为 `[profile.dev]` 配置 `debug = "line-tables-only"`（或 `debug = 0`）并为 `[profile.dev.package."*"]` 设置 `opt-level = 1`，显著减小 `target/` 体积并加速增量链接；构建缓存统一保留在各项目根目录 `target/` 下（已加入 `.gitignore`），保持项目间隔离，不依赖全局 `CARGO_TARGET_DIR`。
 
 ### 3.2 会话层对外接口
 
