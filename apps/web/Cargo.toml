@@ -1,0 +1,22 @@
+[package]
+name = "poker-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+dioxus = { workspace = true, features = ["web", "launch", "lib", "logger"] }
+gloo-timers = { workspace = true }
+poker-ui = { path = "../../crates/poker-ui" }
+web-sys = { workspace = true, features = [
+    "AudioContext",
+    "AudioDestinationNode",
+    "AudioNode",
+    "AudioParam",
+    "GainNode",
+    "Location",
+    "OscillatorNode",
+    "OscillatorType",
+    "Window",
+] }
