@@ -20,12 +20,27 @@ pub(super) fn Face(
     };
     let size = if small { "small" } else { "" };
     let rank = label.trim_end_matches(['S', 'H', 'D', 'C']);
-    rsx! {div{class:"playing-card {kind} {size}","data-rank":"{rank}",aria_label:"{label}",
-        if !slot || card.is_some(){
-            if failed()==path{span{class:"card-artwork-fallback",strong{"{label}"}}}
-            else{img{src:"{path}",alt:"",draggable:"false",onerror:move |_|failed.set(path.clone())}}
+    rsx! {
+        div {
+            class: "playing-card {kind} {size}",
+            "data-rank": "{rank}",
+            aria_label: "{label}",
+            if !slot || card.is_some() {
+                if failed() == path {
+                    span { class: "card-artwork-fallback",
+                        strong { "{label}" }
+                    }
+                } else {
+                    img {
+                        src: "{path}",
+                        alt: "",
+                        draggable: "false",
+                        onerror: move |_| failed.set(path.clone()),
+                    }
+                }
+            }
         }
-    }}
+    }
 }
 fn layout(n: usize) -> &'static [(u8, u8)] {
     match n {
@@ -147,18 +162,56 @@ fn Seat(index: usize) -> Element {
         .map(|(_, s)| s)
         .unwrap_or_default();
     rsx! {
-        if thinking||!talk.is_empty(){div{class:"table-talk-bubble",style:"{style}","data-edge":edge,if thinking{"{t(\"正在思考中\")}…"}else{"{talk}"}}}
-        div{class:classes,style:"{style}","data-edge":edge,"data-player-id":"{p.id}","data-state":status,
-            {avatar(&code,"avatar")}
-            div{class:"seat-info",div{class:"seat-name",strong{"{name}"}span{class:"seat-markers",
-                if d==index{span{class:"dealer-chip","D"}}
-                if s==index{span{class:"blind-chip blind-sb","SB"}}
-                if b==index{span{class:"blind-chip blind-bb","BB"}}
-            }}span{class:"chip-count","{p.chips} {t(\"筹码\")}"}span{class:"player-action","{label}"}}
-            if active{span{class:"turn-indicator",i{}"{t(\"轮到行动\")}"}}
-            span{class:if p.street_bet==0{"seat-bet empty"}else{"seat-bet"},"{p.street_bet}"}
-            if p.status!=Status::Folded&&p.status!=Status::Eliminated{
-                div{class:"hole-cards",for card in &p.hole_cards{Face{card:reveal.then_some(*card),small:true}}}
+        if thinking || !talk.is_empty() {
+            div {
+                class: "table-talk-bubble",
+                style: "{style}",
+                "data-edge": edge,
+                if thinking {
+                    "{t(\"正在思考中\")}…"
+                } else {
+                    "{talk}"
+                }
+            }
+        }
+        div {
+            class: classes,
+            style: "{style}",
+            "data-edge": edge,
+            "data-player-id": "{p.id}",
+            "data-state": status,
+            {avatar(&code, "avatar")}
+            div { class: "seat-info",
+                div { class: "seat-name",
+                    strong { "{name}" }
+                    span { class: "seat-markers",
+                        if d == index {
+                            span { class: "dealer-chip", "D" }
+                        }
+                        if s == index {
+                            span { class: "blind-chip blind-sb", "SB" }
+                        }
+                        if b == index {
+                            span { class: "blind-chip blind-bb", "BB" }
+                        }
+                    }
+                }
+                span { class: "chip-count", "{p.chips} {t(\"筹码\")}" }
+                span { class: "player-action", "{label}" }
+            }
+            if active {
+                span { class: "turn-indicator",
+                    i {}
+                    "{t(\"轮到行动\")}"
+                }
+            }
+            span { class: if p.street_bet == 0 { "seat-bet empty" } else { "seat-bet" }, "{p.street_bet}" }
+            if p.status != Status::Folded && p.status != Status::Eliminated {
+                div { class: "hole-cards",
+                    for card in &p.hole_cards {
+                        Face { card: reveal.then_some(*card), small: true }
+                    }
+                }
             }
         }
     }
@@ -188,24 +241,116 @@ fn Actions() -> Element {
     let pot = g.pot();
     let street = hero.street_bet;
     let set = move |e: FormEvent| amount.set(e.value().parse::<u64>().unwrap_or(0).min(max));
-    rsx! {section{class:if enabled{"action-panel"}else{"action-panel disabled"},
-        div{class:"action-player-summary",div{class:"action-hole-cards",for c in &hero.hole_cards{Face{card:*c,small:true}}}strong{"USER · {hero.chips}"}}
-        div{class:"action-summary",span{"{t(\"主底池\")} "strong{"{pot}"}}span{"{t(\"跟注\")} "strong{if enabled{"{l.to_call}"}else{"—"}}}span{"{t(\"筹码\")} "strong{"{hero.chips}"}}}
-        div{class:"bet-controls",
-            label{class:"amount-field",span{"{t(\"选择下注额\")}"}input{r#type:"number",disabled:!raise,min:"{min}",max:"{max}",value:"{amount}",oninput:set}}
-            div{class:"amount-slider",input{r#type:"range",disabled:!raise,min:"{min}",max:"{max}",value:"{target}",oninput:set}small{"{min} – {max} · {t(\"筹码\")} {after}"}}
-            div{class:"quick-bets",for (n,label) in [(0,"Min"),(2,"½"),(3,"¾"),(4,"Pot")]{
-                button{disabled:!raise,onclick:move |_|amount.set((street+(pot*n+2)/4).clamp(min,max)),"{label}"}
-            }}
+    rsx! {
+        section { class: if enabled { "action-panel" } else { "action-panel disabled" },
+            div { class: "action-player-summary",
+                div { class: "action-hole-cards",
+                    for c in &hero.hole_cards {
+                        Face { card: *c, small: true }
+                    }
+                }
+                strong { "USER · {hero.chips}" }
+            }
+            div { class: "action-summary",
+                span {
+                    "{t(\"主底池\")} "
+                    strong { "{pot}" }
+                }
+                span {
+                    "{t(\"跟注\")} "
+                    strong {
+                        if enabled {
+                            "{l.to_call}"
+                        } else {
+                            "—"
+                        }
+                    }
+                }
+                span {
+                    "{t(\"筹码\")} "
+                    strong { "{hero.chips}" }
+                }
+            }
+            div { class: "bet-controls",
+                label { class: "amount-field",
+                    span { "{t(\"选择下注额\")}" }
+                    input {
+                        r#type: "number",
+                        disabled: !raise,
+                        min: "{min}",
+                        max: "{max}",
+                        value: "{amount}",
+                        oninput: set,
+                    }
+                }
+                div { class: "amount-slider",
+                    input {
+                        r#type: "range",
+                        disabled: !raise,
+                        min: "{min}",
+                        max: "{max}",
+                        value: "{target}",
+                        oninput: set,
+                    }
+                    small { "{min} – {max} · {t(\"筹码\")} {after}" }
+                }
+                div { class: "quick-bets",
+                    for (n, label) in [(0, "Min"), (2, "½"), (3, "¾"), (4, "Pot")] {
+                        button {
+                            disabled: !raise,
+                            onclick: move |_| amount.set((street + (pot * n + 2) / 4).clamp(min, max)),
+                            "{label}"
+                        }
+                    }
+                }
+            }
+            div { class: "primary-actions",
+                button {
+                    class: "danger",
+                    disabled: !enabled,
+                    onclick: move |_| app.send(Command::Human(Move::Fold)),
+                    "{t(\"弃牌\")}"
+                }
+                button {
+                    disabled: !enabled || !check,
+                    onclick: move |_| app.send(Command::Human(Move::Check)),
+                    "{t(\"过牌\")}"
+                }
+                button {
+                    disabled: !enabled || !call,
+                    onclick: move |_| app.send(Command::Human(Move::Call)),
+                    "{t(\"跟注\")}"
+                    if enabled && call {
+                        " {l.to_call}"
+                    }
+                }
+                button {
+                    class: "raise-action",
+                    disabled: !raise || amount() < min,
+                    onclick: move |_| {
+                        app
+                            .send(
+                            Command::Human(if bet { Move::BetTo(target) } else { Move::RaiseTo(target) }),
+                        )
+                    },
+                    if bet {
+                        "{t(\"下注\")}"
+                    } else {
+                        "{t(\"加注\")}"
+                    }
+                    if raise {
+                        " {target}"
+                    }
+                }
+                button {
+                    class: "all-in",
+                    disabled: !enabled || !l.can_all_in,
+                    onclick: move |_| app.send(Command::Human(Move::AllIn)),
+                    "{t(\"全下\")}"
+                }
+            }
         }
-        div{class:"primary-actions",
-            button{class:"danger",disabled:!enabled,onclick:move |_|app.send(Command::Human(Move::Fold)),"{t(\"弃牌\")}"}
-            button{disabled:!enabled||!check,onclick:move |_|app.send(Command::Human(Move::Check)),"{t(\"过牌\")}"}
-            button{disabled:!enabled||!call,onclick:move |_|app.send(Command::Human(Move::Call)),"{t(\"跟注\")}" if enabled&&call{" {l.to_call}"}}
-            button{class:"raise-action",disabled:!raise||amount()<min,onclick:move |_|app.send(Command::Human(if bet{Move::BetTo(target)}else{Move::RaiseTo(target)})),if bet{"{t(\"下注\")}"}else{"{t(\"加注\")}"}if raise{" {target}"}}
-            button{class:"all-in",disabled:!enabled||!l.can_all_in,onclick:move |_|app.send(Command::Human(Move::AllIn)),"{t(\"全下\")}"}
-        }
-    }}
+    }
 }
 
 #[component]
@@ -241,10 +386,28 @@ fn Help() -> Element {
         ActionType::Fold => "弃牌",
         ActionType::AllIn => "全下",
     });
-    rsx! {aside{class:"beginner-help",div{class:"panel-title",span{"{t(\"学习助手\")}"}small{"{t(\"仅使用你能看到的信息\")}"}}div{class:"help-grid",
-        if app.prefs().show_hand_name{strong{"{tr(en,&name)}"}}
-        span{if en{"Equity {win}% · Pot odds {odds}%"}else{"胜率 {win}% · 底池赔率 {odds}%"}}span{"Outs {outs}"}strong{"{action}"}
-    }}}
+    rsx! {
+        aside { class: "beginner-help",
+            div { class: "panel-title",
+                span { "{t(\"学习助手\")}" }
+                small { "{t(\"仅使用你能看到的信息\")}" }
+            }
+            div { class: "help-grid",
+                if app.prefs().show_hand_name {
+                    strong { "{tr(en,&name)}" }
+                }
+                span {
+                    if en {
+                        "Equity {win}% · Pot odds {odds}%"
+                    } else {
+                        "胜率 {win}% · 底池赔率 {odds}%"
+                    }
+                }
+                span { "Outs {outs}" }
+                strong { "{action}" }
+            }
+        }
+    }
 }
 #[component]
 fn Thinking() -> Element {
@@ -253,7 +416,20 @@ fn Thinking() -> Element {
     let Some(ticket) = app.session.read().ticket() else {
         return rsx! {};
     };
-    rsx! {aside{class:"ai-thinking-dock",span{class:"ai-dock-title","AI · {app.status}"}button{class:"ai-cancel-button",onclick:move |_|app.send(Command::Cancel(ticket.clone())),if en{"Cancel and use local AI"}else{"取消并使用本地 AI"}}}}
+    rsx! {
+        aside { class: "ai-thinking-dock",
+            span { class: "ai-dock-title", "AI · {app.status}" }
+            button {
+                class: "ai-cancel-button",
+                onclick: move |_| app.send(Command::Cancel(ticket.clone())),
+                if en {
+                    "Cancel and use local AI"
+                } else {
+                    "取消并使用本地 AI"
+                }
+            }
+        }
+    }
 }
 #[component]
 pub fn Table() -> Element {
@@ -321,29 +497,114 @@ pub fn Table() -> Element {
             .map(|s| s.action_text.as_str())
             .unwrap_or(""),
     );
-    rsx! {main{class:"game-page",
-        div{class:"game-toolbar",div{class:"toolbar-actions",button{onclick:move |_|app.open(Page::Home),"{t(\"主页\")}"}button{onclick:move |_|app.start(cfg.clone()),"{t(\"重新开始\")}"}}strong{"{hand_label}"}}
-        if let Some(tour)=g.tournament(){div{class:"tournament-bar",span{"{t(\"盲注\")} {g.config().small_blind}/{g.config().big_blind}"}span{"Level {tour.blind_level+1} · {tour.hands_until_next_level}"}}}
-        div{class:"game-layout",div{class:"table-column",
-            div{class:"poker-table {mode}-table table-{n}",div{class:"felt-texture"}div{class:"card-deck",for layer in ["bottom","middle","top"]{img{class:"deck-card deck-card-{layer}",src:crate::cards::BACK}}}
-            div{class:"discard-pile"}div{class:"table-monogram",span{"♠"}small{"THE PRIVATE TABLE"}}
-            div{class:"table-round-status",for (label,value) in [("阶段",t(phase(g.phase())).into()),("当前下注",g.current_bet().to_string()),("行动玩家",actor.to_string())]{span{small{"{t(label)}"}strong{"{value}"}}}}
-            div{class:"community-area",div{class:"community-cards",for i in 0..5{Face{card:g.community().get(i).copied(),slot:true}}}
-            div{class:"pot-display",div{class:"pot-chips",i{}i{}i{}}span{"{t(\"主底池\")}"}strong{"{g.pot()}"}for p in side{small{"{t(\"边池\")} {p.amount}"}}}}
-            for p in g.players(){Seat{key:"{p.id}",index:p.seat}}
+    rsx! {
+        main { class: "game-page",
+            div { class: "game-toolbar",
+                div { class: "toolbar-actions",
+                    button { onclick: move |_| app.open(Page::Home), "{t(\"主页\")}" }
+                    button { onclick: move |_| app.start(cfg.clone()), "{t(\"重新开始\")}" }
+                }
+                strong { "{hand_label}" }
             }
-            Actions{key:"{gen}"}
-        }
-        aside{class:"info-sidebar",section{class:"live-info",div{class:"panel-title",span{"{t(\"牌局信息\")}"}small{"{t(\"盲注\")} {g.config().small_blind}/{g.config().big_blind}"}}
-        div{class:"action-log",for s in g.replay().iter().rev().take(10){p{"{game_text(en,&s.action_text)}"}}}}
-        if prefs.beginner_help&&prefs.show_hints{Help{}}
-        }}
-        Thinking{}
-        if g.result().is_some()&&*state.runtime()==Runtime::WaitingForNextHand{
-            div{class:"result-banner",div{span{class:"eyebrow","{t(\"本手结算\")}"}h2{"{message}"}}
-                if done{button{class:"primary",onclick:move |_|app.open(Page::Home),"{t(\"主页\")}"}}
-                else{button{class:"primary",onclick:move |_|app.next(gen),"{t(\"下一手\")}"}}
+            if let Some(tour) = g.tournament() {
+                div { class: "tournament-bar",
+                    span { "{t(\"盲注\")} {g.config().small_blind}/{g.config().big_blind}" }
+                    span { "Level {tour.blind_level+1} · {tour.hands_until_next_level}" }
+                }
+            }
+            div { class: "game-layout",
+                div { class: "table-column",
+                    div { class: "poker-table {mode}-table table-{n}",
+                        div { class: "felt-texture" }
+                        div { class: "card-deck",
+                            for layer in ["bottom", "middle", "top"] {
+                                img {
+                                    class: "deck-card deck-card-{layer}",
+                                    src: crate::cards::BACK,
+                                }
+                            }
+                        }
+                        div { class: "discard-pile" }
+                        div { class: "table-monogram",
+                            span { "♠" }
+                            small { "THE PRIVATE TABLE" }
+                        }
+                        div { class: "table-round-status",
+                            for (label, value) in [
+                                ("阶段", t(phase(g.phase())).into()),
+                                ("当前下注", g.current_bet().to_string()),
+                                ("行动玩家", actor.to_string()),
+                            ]
+                            {
+                                span {
+                                    small { "{t(label)}" }
+                                    strong { "{value}" }
+                                }
+                            }
+                        }
+                        div { class: "community-area",
+                            div { class: "community-cards",
+                                for i in 0..5 {
+                                    Face {
+                                        card: g.community().get(i).copied(),
+                                        slot: true,
+                                    }
+                                }
+                            }
+                            div { class: "pot-display",
+                                div { class: "pot-chips",
+                                    i {}
+                                    i {}
+                                    i {}
+                                }
+                                span { "{t(\"主底池\")}" }
+                                strong { "{g.pot()}" }
+                                for p in side {
+                                    small { "{t(\"边池\")} {p.amount}" }
+                                }
+                            }
+                        }
+                        for p in g.players() {
+                            Seat { key: "{p.id}", index: p.seat }
+                        }
+                    }
+                    Actions { key: "{gen}" }
+                }
+                aside { class: "info-sidebar",
+                    section { class: "live-info",
+                        div { class: "panel-title",
+                            span { "{t(\"牌局信息\")}" }
+                            small { "{t(\"盲注\")} {g.config().small_blind}/{g.config().big_blind}" }
+                        }
+                        div { class: "action-log",
+                            for s in g.replay().iter().rev().take(10) {
+                                p { "{game_text(en,&s.action_text)}" }
+                            }
+                        }
+                    }
+                    if prefs.beginner_help && prefs.show_hints {
+                        Help {}
+                    }
+                }
+            }
+            Thinking {}
+            if g.result().is_some() && *state.runtime() == Runtime::WaitingForNextHand {
+                div { class: "result-banner",
+                    div {
+                        span { class: "eyebrow", "{t(\"本手结算\")}" }
+                        h2 { "{message}" }
+                    }
+                    if done {
+                        button {
+                            class: "primary",
+                            onclick: move |_| app.open(Page::Home),
+                            "{t(\"主页\")}"
+                        }
+                    } else {
+                        button { class: "primary", onclick: move |_| app.next(gen), "{t(\"下一手\")}" }
+                    }
+                }
             }
         }
-    }}
+    }
 }

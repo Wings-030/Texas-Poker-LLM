@@ -216,32 +216,102 @@ pub fn PokerApp() -> Element {
     let css = include_str!("../../../../src/styles.css");
     let anim = if p.animation { "animations" } else { "" };
     rsx! {
-        style{"{css}"}
-        if (app.loading)(){main{class:"fatal-error","{t(\"正在读取存档…\")}"}}
-        else if (app.failed)(){
-            main{class:"fatal-error",h1{"{t(\"无法读取存档\")}"} button{onclick:move |_|app.load(),"{t(\"重试\")}"}}
-        }else{
-            div{class:"app card-style-{p.card_style} {anim}",
-                header{class:"site-header",
-                    button{class:"brand",onclick:move |_|app.open(Page::Home),span{"♠"}strong{"Texas Hold’em LLM"}}
-                    nav{for (id,label) in [(Page::Home,"主页"),(Page::Game,"牌桌"),(Page::Stats,"统计"),(Page::Replay,"历史复盘")]{
-                        button{class:if id==page{"active"}else{""},disabled:id==Page::Game&&!ready,onclick:move |_|app.open(id),"{t(label)}"}
-                    }}
-                    div{class:"header-actions",div{class:"language-switch",
-                        for (lng,label) in [("zh","中"),("en","EN")]{button{class:if lng==p.language{"active"}else{""},onclick:move |_|app.update(|p|p.language=lng.into()),"{label}"}}
-                    }button{class:"header-settings",onclick:move |_|app.modal.set(true),aria_label:t("偏好设置"),"⚙ " span{"{t(\"偏好设置\")}"}}}
+        style { "{css}" }
+        if (app.loading)() {
+            main { class: "fatal-error", "{t(\"正在读取存档…\")}" }
+        } else if (app.failed)() {
+            main { class: "fatal-error",
+                h1 { "{t(\"无法读取存档\")}" }
+                button { onclick: move |_| app.load(), "{t(\"重试\")}" }
+            }
+        } else {
+            div { class: "app card-style-{p.card_style} {anim}",
+                header { class: "site-header",
+                    button {
+                        class: "brand",
+                        onclick: move |_| app.open(Page::Home),
+                        span { "♠" }
+                        strong { "Texas Hold’em LLM" }
+                    }
+                    nav {
+                        for (id, label) in [
+                            (Page::Home, "主页"),
+                            (Page::Game, "牌桌"),
+                            (Page::Stats, "统计"),
+                            (Page::Replay, "历史复盘"),
+                        ]
+                        {
+                            button {
+                                class: if id == page { "active" } else { "" },
+                                disabled: id == Page::Game && !ready,
+                                onclick: move |_| app.open(id),
+                                "{t(label)}"
+                            }
+                        }
+                    }
+                    div { class: "header-actions",
+                        div { class: "language-switch",
+                            for (lng, label) in [("zh", "中"), ("en", "EN")] {
+                                button {
+                                    class: if lng == p.language { "active" } else { "" },
+                                    onclick: move |_| app.update(|p| p.language = lng.into()),
+                                    "{label}"
+                                }
+                            }
+                        }
+                        button {
+                            class: "header-settings",
+                            onclick: move |_| app.modal.set(true),
+                            aria_label: t("偏好设置"),
+                            "⚙ "
+                            span { "{t(\"偏好设置\")}" }
+                        }
+                    }
                 }
-                if app.queue.read().failure.is_some(){
-                    aside{class:"storage-error",role:"alert",p{"{t(\"自动保存失败。请重试，或导出当前进度后再关闭页面。\")}"}
-                    button{onclick:move |_|{app.queue.write().retry();app.flush()},"{t(\"重试\")}"}
-                    button{onclick:move |_|app.export(),"{t(\"导出存档\")}"}}
+                if app.queue.read().failure.is_some() {
+                    aside { class: "storage-error", role: "alert",
+                        p {
+                            "{t(\"自动保存失败。请重试，或导出当前进度后再关闭页面。\")}"
+                        }
+                        button {
+                            onclick: move |_| {
+                                app.queue.write().retry();
+                                app.flush()
+                            },
+                            "{t(\"重试\")}"
+                        }
+                        button { onclick: move |_| app.export(), "{t(\"导出存档\")}" }
+                    }
                 }
-                ErrorBoundary{
-                    handle_error:move |_|rsx!{main{class:"fatal-error","{t(\"牌桌暂时无法显示\")}"}},
-                    match page{Page::Home=>rsx!{Home{}},Page::Game=>rsx!{Table{}},Page::Stats=>rsx!{Stats{}},Page::Replay=>rsx!{Replay{}}}
+                ErrorBoundary {
+                    handle_error: move |_| rsx! {
+                        main { class: "fatal-error", "{t(\"牌桌暂时无法显示\")}" }
+                    },
+                    match page {
+                        Page::Home => rsx! {
+                            Home {}
+                        },
+                        Page::Game => rsx! {
+                            Table {}
+                        },
+                        Page::Stats => rsx! {
+                            Stats {}
+                        },
+                        Page::Replay => rsx! {
+                            Replay {}
+                        },
+                    }
                 }
-                if (app.modal)(){SettingsModal{}}
-                if !app.notice.read().is_empty(){button{class:"toast",onclick:move |_|app.notice.set(String::new()),"{app.notice}"}}
+                if (app.modal)() {
+                    SettingsModal {}
+                }
+                if !app.notice.read().is_empty() {
+                    button {
+                        class: "toast",
+                        onclick: move |_| app.notice.set(String::new()),
+                        "{app.notice}"
+                    }
+                }
             }
         }
     }
