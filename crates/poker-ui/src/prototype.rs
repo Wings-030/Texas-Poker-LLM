@@ -13,7 +13,7 @@ use crate::snapshot::{
     SeatStatus, TablePreset, TableSnapshot, CARD_BACK_FILE, DEMO_RAISE_INCREMENT, HERO_ID,
 };
 
-const BASE_STYLES: &str = include_str!("../../../src/styles.css");
+const BASE_STYLES: &str = include_str!("styles.css");
 
 const PROTOTYPE_STYLES: &str = r#"
 /* P0 pure-CSS declarative chip flight (transform & opacity only) */

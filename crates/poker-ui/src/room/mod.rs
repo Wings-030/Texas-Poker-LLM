@@ -214,7 +214,7 @@ pub fn PokerApp() -> Element {
     app.io().language(en);
     let page = *app.page.read();
     let ready = app.session.read().game().is_some();
-    let css = include_str!("../../../../src/styles.css");
+    let css = include_str!("../styles.css");
     let anim = if p.animation { "animations" } else { "" };
     rsx! {
         style { "{css}" }
