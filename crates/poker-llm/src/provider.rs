@@ -315,6 +315,20 @@ mod tests {
         ] {
             assert!(public(ip.parse().unwrap()))
         }
+        for ip in [
+            "198.18.0.1:443",
+            "198.19.255.254:443",
+            "192.168.1.1:8080",
+            "127.0.0.1:3999",
+        ] {
+            let addresses = [ip.parse().unwrap()];
+            assert_eq!(
+                validate(&addresses, false).unwrap_err().kind,
+                "BLOCKED_API_ADDRESS"
+            );
+            assert!(validate(&addresses, true).is_ok());
+        }
+        assert!(validate(&[], true).is_err());
         let mixed = [
             "8.8.8.8:80".parse().unwrap(),
             "127.0.0.1:80".parse().unwrap(),

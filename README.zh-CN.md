@@ -33,6 +33,8 @@ cargo install dioxus-cli --version 0.7.10 --locked
 
 看到终端输出 `Running` 和 `poker-server` 后，**手动打开 [http://127.0.0.1:3000/](http://127.0.0.1:3000/)**。游玩时保持终端开启，按 Ctrl+C 停止服务。直接双击 `index.html` 无法启动游戏。
 
+**本地 API 访问**　两个启动脚本默认允许内网模型地址和 Clash / Mihomo 的 Fake-IP。使用 Fake-IP 时需保持代理的 TUN 路由生效。任何能访问该服务的访客都可借此请求内网地址。对外共享或使用反向代理前，请设置 `AI_ALLOW_PRIVATE_ENDPOINTS=false` 并重启。直接运行服务二进制时默认仅允许公网地址。
+
 <details>
 <summary>页面打不开怎么办？</summary>
 
@@ -84,7 +86,7 @@ cargo build --locked --release -p poker-server
 
 ### 本地模拟模型
 
-运行 `cargo run --locked -p poker-mock-provider`，另开终端执行 `AI_ALLOW_PRIVATE_ENDPOINTS=true ./start.sh`（macOS / Linux）。填写 `http://127.0.0.1:3999/v1`、虚构密钥和模型 `mock-stream`，开启流式响应。该开关允许所有访客访问内网目标，仅限可信本地测试，公网部署请保持关闭。
+用本地启动脚本打开游戏，另开终端运行 `cargo run --locked -p poker-mock-provider`。填写 `http://127.0.0.1:3999/v1`、虚构密钥和模型 `mock-stream`，开启流式响应。
 
 ## 许可与美术
 

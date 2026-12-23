@@ -33,6 +33,8 @@ The [toolchain file](rust-toolchain.toml) selects Rust 1.100.1 and the `wasm32-u
 
 When the terminal shows `Running` and `poker-server`, **open [http://127.0.0.1:3000/](http://127.0.0.1:3000/) in your browser**. Keep the terminal open while playing. Press Ctrl+C to stop the server. Opening `index.html` directly will not start the game.
 
+**Local API access.** Both launch scripts allow private model endpoints and Clash/Mihomo Fake-IP addresses by default. Keep TUN routing active when using Fake-IP. Every visitor who can reach the server can use it to contact private addresses. Before sharing the server or using a reverse proxy, set `AI_ALLOW_PRIVATE_ENDPOINTS=false` and restart. The standalone server binary restricts requests to public addresses by default.
+
 <details>
 <summary>Trouble opening the page?</summary>
 
@@ -84,7 +86,7 @@ When launching the server binary directly, set `POKER_DIST` to `target/dx/poker-
 
 ### Local mock provider
 
-Run `cargo run --locked -p poker-mock-provider`. In a second terminal on macOS or Linux, run `AI_ALLOW_PRIVATE_ENDPOINTS=true ./start.sh`. Enter `http://127.0.0.1:3999/v1`, a dummy key and model `mock-stream`, then enable streaming. This switch lets all visitors reach private network destinations. Use it only for trusted local tests and keep it disabled on public servers.
+Run `cargo run --locked -p poker-mock-provider` in a separate terminal alongside the game started with the local script. Enter `http://127.0.0.1:3999/v1`, a dummy key and model `mock-stream`, then enable streaming.
 
 ## License and artwork
 

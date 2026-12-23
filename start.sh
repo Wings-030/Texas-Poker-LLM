@@ -10,4 +10,8 @@ export POKER_DIST="${CARGO_TARGET_DIR:-target}/dx/poker-web/release/web/public"
 for file in index.html cards/Back-Club.svg art/poker-room.png; do
     test -s "$POKER_DIST/$file" || { echo "Missing $POKER_DIST/$file" >&2; exit 1; }
 done
+export AI_ALLOW_PRIVATE_ENDPOINTS="${AI_ALLOW_PRIVATE_ENDPOINTS:-true}"
+if [ "$AI_ALLOW_PRIVATE_ENDPOINTS" = true ]; then
+    echo "Local mode allows private API addresses. Do not expose this server publicly."
+fi
 exec cargo run --locked --release -p poker-server
