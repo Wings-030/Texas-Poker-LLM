@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use std::rc::Rc;
 mod archive;
 mod home;
+mod motion;
 mod settings;
 mod table;
 use archive::{Replay, Stats};
@@ -32,6 +33,7 @@ enum Page {
 }
 #[derive(Clone, Copy)]
 struct Room {
+    motion: motion::Motion,
     session: Signal<GameSession>,
     page: Signal<Page>,
     modal: Signal<bool>,
@@ -92,6 +94,7 @@ impl Room {
             cmd,
             Command::Start(..) | Command::Suspend | Command::Import(_) | Command::Next(..)
         );
+        let bets = motion::bets(self);
         let result = self.session.write().dispatch(cmd, io.now(), || io.random());
         let Ok(out) = result else {
             self.notice.set(
@@ -107,7 +110,7 @@ impl Room {
         if reset {
             self.talk.set(None);
             self.status.set(String::new());
-            io.cancel()
+            self.motion.clear()
         }
         if out.save {
             self.queue
@@ -144,13 +147,8 @@ impl Room {
                     _ => self.send(Command::Offline(t)),
                 }
             });
-        } else if !out.presentation.is_empty()
-            && *self.session.peek().runtime() == Runtime::Animating
-        {
-            spawn_forever(async move {
-                let done = io.play(out.presentation, gen).await;
-                self.send(Command::AnimationDone(done));
-            });
+        } else if !out.presentation.is_empty() {
+            motion::present(self, out.presentation, gen, bets)
         }
     }
     fn start(mut self, cfg: TableConfig) {
@@ -196,6 +194,7 @@ fn room() -> Room {
 pub fn PokerApp() -> Element {
     let platform = use_context::<Rc<dyn Platform>>();
     let mut app = Room {
+        motion: motion::use_motion(),
         session: use_signal(|| GameSession::load(Default::default()).unwrap()),
         page: use_signal(|| Page::Home),
         modal: use_signal(|| false),

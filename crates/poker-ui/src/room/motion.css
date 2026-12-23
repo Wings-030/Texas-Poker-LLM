@@ -1,0 +1,12 @@
+.flight-origin {
+ position:absolute; left:0; top:0;
+ animation:table-flight var(--duration) ease-in-out var(--delay) both;
+}
+.flight-card {width:clamp(26px,4vw,54px);transform:translate(-50%,-50%);}
+@keyframes table-flight {
+ 0% { transform:translate(var(--from-x),var(--from-y));opacity:0 }
+ 12% { opacity:1 }
+ 55% { transform:translate(var(--mid-x),var(--mid-y)) rotate(var(--mid-rot));opacity:1 }
+ 100% { transform:translate(var(--to-x),var(--to-y)) rotate(var(--end-rot));opacity:0 }
+}
+@media(prefers-reduced-motion:reduce){.flight-origin{display:none}}

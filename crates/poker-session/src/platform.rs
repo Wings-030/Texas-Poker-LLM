@@ -67,8 +67,6 @@ pub enum Presentation {
 }
 pub trait TableEffects {
     fn sound(&self, cue: Cue);
-    fn play(&self, plan: Vec<Presentation>, generation: u64) -> Task<u64>;
-    fn cancel(&self);
 }
 /// Only the current writer can acknowledge a revision. Coalesce intervening
 /// snapshots and retain the newest one on failure, including during import.

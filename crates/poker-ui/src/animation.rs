@@ -9,6 +9,8 @@ use dioxus::prelude::MountedData;
 pub enum AnchorKey {
     AnimationLayer,
     Pot,
+    Deck,
+    Board,
     Seat(String),
     ChipCount(String),
     SeatBet(String),
