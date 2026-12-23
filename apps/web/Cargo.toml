@@ -18,5 +18,9 @@ web-sys = { workspace = true, features = [
     "Location",
     "OscillatorNode",
     "OscillatorType",
-    "Window",
+    "Window","Document","Element",
 ] }
+poker-session = {path="../../crates/poker-session"}
+poker-protocol = {path="../../crates/poker-protocol"}
+serde_json="1"
+js-sys="0.3"

@@ -3,4 +3,4 @@ name = "poker-web"
 public_dir = "../../public"
 
 [web.app]
-title = "Texas Hold’em LLM · P0 Web Prototype"
+title = "Texas Hold’em LLM"

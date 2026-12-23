@@ -1,90 +1,71 @@
-use std::cell::RefCell;
-use std::future::Future;
-use std::pin::Pin;
-
 use dioxus::prelude::*;
-use gloo_timers::future::TimeoutFuture;
-use poker_ui::{PlatformHandle, PlatformServices, PokerPrototypeApp, SoundCue, SoundSink};
-use web_sys::{AudioContext, OscillatorType};
-
-struct WebPlatform {
-    audio_ctx: RefCell<Option<AudioContext>>,
-}
-
-impl WebPlatform {
-    fn new() -> Self {
-        Self {
-            audio_ctx: RefCell::new(None),
-        }
-    }
-
-    fn ensure_audio_context(&self) -> Option<AudioContext> {
-        let mut slot = self.audio_ctx.borrow_mut();
-        if slot.is_none() {
-            *slot = AudioContext::new().ok();
-        }
-        slot.clone()
+use poker_protocol::*;
+use poker_session::{self as session, *};
+use poker_ui::Platform;
+use std::rc::Rc;
+struct Web;
+impl DeckSource for Web {
+    fn random(&self) -> f64 {
+        js_sys::Math::random()
     }
 }
-
-impl SoundSink for WebPlatform {
-    fn play(&self, cue: SoundCue) {
-        let Some(ctx) = self.ensure_audio_context() else {
-            return;
-        };
-        let _ = ctx.resume();
-
-        let Ok(osc) = ctx.create_oscillator() else {
-            return;
-        };
-        let Ok(gain) = ctx.create_gain() else {
-            return;
-        };
-
-        osc.set_type(if cue.is_triangle() {
-            OscillatorType::Triangle
-        } else {
-            OscillatorType::Sine
-        });
-        osc.frequency().set_value(cue.frequency_hz());
-
-        let now = ctx.current_time();
-        let _ = gain.gain().set_value_at_time(0.045, now);
-        let _ = gain
-            .gain()
-            .exponential_ramp_to_value_at_time(0.001, now + 0.085);
-
-        if osc.connect_with_audio_node(&gain).is_err() {
-            return;
-        }
-        if gain.connect_with_audio_node(&ctx.destination()).is_err() {
-            return;
-        }
-
-        let _ = osc.start();
-        let _ = osc.stop_with_when(now + f64::from(cue.duration_ms()) / 1000.0);
+impl Clock for Web {
+    fn now(&self) -> u64 {
+        js_sys::Date::now() as u64
+    }
+    fn wait(&self, ms: u32) -> session::Task<()> {
+        Box::pin(gloo_timers::future::TimeoutFuture::new(ms))
     }
 }
-
-impl PlatformServices for WebPlatform {
-    fn platform_name(&self) -> &'static str {
-        "Web (Dioxus WASM)"
-    }
-
-    fn sleep_ms(&self, ms: u32) -> Pin<Box<dyn Future<Output = ()>>> {
-        Box::pin(TimeoutFuture::new(ms))
+impl Platform for Web {
+    fn language(&self, en: bool) {
+        if let Some(doc) = web_sys::window().and_then(|w| w.document()) {
+            doc.set_title(if en {
+                "Texas Hold’em LLM"
+            } else {
+                "德州扑克 · Texas Hold’em LLM"
+            });
+            if let Some(root) = doc.document_element() {
+                let _ = root.set_attribute("lang", if en { "en" } else { "zh-CN" });
+            }
+        }
     }
 }
-
+impl TableEffects for Web {
+    fn sound(&self, _: Cue) {}
+    fn play(&self, _: Vec<Presentation>, g: u64) -> session::Task<u64> {
+        Box::pin(async move { g })
+    }
+    fn cancel(&self) {}
+}
+impl AiGateway for Web {
+    fn request(&self, _: Api) -> session::Task<ApiResult<serde_json::Value>> {
+        Box::pin(async { Err(Default::default()) })
+    }
+    fn decision(
+        &self,
+        _: PokerAiRequest,
+        _: Rc<dyn Fn(AiStatusEvent)>,
+    ) -> session::Task<ApiResult<DecisionResponse>> {
+        Box::pin(async { Err(Default::default()) })
+    }
+}
+impl SaveStore for Web {
+    fn load(&self) -> session::Task<StorageResult<SaveDataV1>> {
+        Box::pin(async { Ok(Default::default()) })
+    }
+    fn write(&self, _: SaveDataV1) -> session::Task<StorageResult<()>> {
+        Box::pin(async { Ok(()) })
+    }
+    fn export(&self, _: String) -> StorageResult<()> {
+        Err("storage offline".into())
+    }
+}
 #[component]
 fn WebApp() -> Element {
-    let platform = use_hook(|| PlatformHandle::new(WebPlatform::new()));
-
-    rsx! {
-        PokerPrototypeApp { platform }
-    }
+    use_context_provider(|| Rc::new(Web) as Rc<dyn Platform>);
+    rsx! {poker_ui::PokerApp{}}
 }
-
 fn main() {
     dioxus::launch(WebApp);
 }
