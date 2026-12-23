@@ -1,3 +1,4 @@
+mod audio;
 mod gateway;
 mod storage;
 use dioxus::prelude::*;
@@ -20,6 +21,18 @@ impl Clock for Web {
     }
 }
 impl Platform for Web {
+    fn unlock_audio(&self) {
+        audio::unlock()
+    }
+    fn reduced_motion(&self) -> bool {
+        web_sys::window()
+            .and_then(|w| {
+                w.match_media("(prefers-reduced-motion: reduce)")
+                    .ok()
+                    .flatten()
+            })
+            .is_some_and(|m| m.matches())
+    }
     fn language(&self, en: bool) {
         if let Some(doc) = web_sys::window().and_then(|w| w.document()) {
             doc.set_title(if en {
@@ -32,13 +45,6 @@ impl Platform for Web {
             }
         }
     }
-}
-impl TableEffects for Web {
-    fn sound(&self, _: Cue) {}
-    fn play(&self, _: Vec<Presentation>, g: u64) -> session::Task<u64> {
-        Box::pin(async move { g })
-    }
-    fn cancel(&self) {}
 }
 #[component]
 fn WebApp() -> Element {
