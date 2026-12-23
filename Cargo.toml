@@ -8,6 +8,7 @@ members = [
     "crates/poker-protocol",
     "crates/poker-ui",
     "apps/web",
+    "apps/server",
 ]
 
 [workspace.package]
