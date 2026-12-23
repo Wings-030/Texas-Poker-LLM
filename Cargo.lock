@@ -2121,6 +2121,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "poker-session"
+version = "0.1.0"
+dependencies = [
+ "poker-ai",
+ "poker-core",
+ "poker-protocol",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "poker-ui"
 version = "0.1.0"
 dependencies = [

@@ -84,7 +84,8 @@ kind!(Reason {
     Uncontested
 });
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct GameConfig {
     pub mode: GameMode,
     pub speed: GameSpeed,
@@ -92,7 +93,8 @@ pub struct GameConfig {
     pub big_blind: Chips,
     pub hands_per_level: u32,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Player {
     pub id: String,
     pub name: String,
@@ -190,4 +192,123 @@ impl GameState {
     pub fn id(&self) -> &str {
         &self.id
     }
+}
+
+impl GameState {
+    pub fn replay(&self) -> &[ReplayStep] {
+        &self.replay
+    }
+    /// Private persistence only. Public views must use an explicit projection.
+    pub fn save_deck(&self) -> &[Card] {
+        &self.deck.cards
+    }
+    pub fn set_speed(&mut self, speed: GameSpeed) {
+        self.config.speed = speed
+    }
+
+    /// Restore a hand by replaying paid amounts against freshly derived legal actions.
+    /// Saved player stacks and hidden cards are checked, never trusted as transitions.
+    pub fn resume(seed: HandSeed, actions: &[PlayerAction]) -> Result<Self> {
+        let HandSeed {
+            id,
+            config,
+            players,
+            dealer,
+            hand,
+            deck,
+            tournament,
+            finished,
+        } = seed;
+        if hand == 0
+            || hand > MAX
+            || dealer >= players.len()
+            || players.len() > 9
+            || (config.mode == GameMode::Tournament) != tournament.is_some()
+        {
+            return Err(Error::Config);
+        }
+        let mut initial = config.clone();
+        initial.mode = GameMode::Quick;
+        let seats = players
+            .iter()
+            .map(|p| (p.id.clone(), p.name.clone(), p.starting_chips))
+            .collect();
+        let mut g = Self::start(
+            id,
+            initial,
+            seats,
+            (dealer + players.len() - 1) % players.len(),
+            deck,
+        )?;
+        if g.dealer != dealer {
+            return Err(Error::Config);
+        }
+        g.hand = hand;
+        for a in actions {
+            let target = add(g.players[g.seat].street_bet, a.amount)?;
+            let m = match a.kind {
+                ActionType::Bet => Move::BetTo(target),
+                ActionType::Raise => Move::RaiseTo(target),
+                ActionType::Call => Move::Call,
+                ActionType::Fold => Move::Fold,
+                ActionType::AllIn => Move::AllIn,
+                ActionType::Check => Move::Check,
+            };
+            g = g.act(&a.player_id, m, a.timestamp)?;
+            let applied = g.actions.last().ok_or(Error::Action)?;
+            if (applied.amount, applied.street, applied.pot_after_action)
+                != (a.amount, a.street, a.pot_after_action)
+            {
+                return Err(Error::Action);
+            }
+        }
+        if let Some(t) = &tournament {
+            blinds(t.blind_level)?;
+            if t.eliminated_player_ids
+                .iter()
+                .chain(&t.final_standings)
+                .chain(&t.champion_id)
+                .any(|id| !players.iter().any(|p| p.id == *id))
+            {
+                return Err(Error::Config);
+            }
+        }
+        for (p, saved) in g.players.iter_mut().zip(&players) {
+            if saved.seat != p.seat
+                || saved.hole_cards != p.hole_cards
+                || saved.status != p.status
+                || saved.acted != p.acted
+                || (saved.total_bet, saved.street_bet, saved.chips)
+                    != (p.total_bet, p.street_bet, p.chips)
+                || saved
+                    .finish_place
+                    .is_some_and(|n| n == 0 || n > players.len())
+            {
+                return Err(Error::Config);
+            }
+            p.finish_place = saved.finish_place;
+        }
+        if finished {
+            if g.result.is_none()
+                || (g.players[0].chips > 0 && g.players.iter().filter(|p| p.chips > 0).count() > 1)
+            {
+                return Err(Error::Phase);
+            }
+            g.phase = Phase::Finished;
+        }
+        g.config = config;
+        g.tournament = tournament;
+        g.verify()?;
+        Ok(g)
+    }
+}
+pub struct HandSeed {
+    pub id: String,
+    pub config: GameConfig,
+    pub players: Vec<Player>,
+    pub dealer: usize,
+    pub hand: u64,
+    pub deck: Vec<Card>,
+    pub tournament: Option<TournamentState>,
+    pub finished: bool,
 }

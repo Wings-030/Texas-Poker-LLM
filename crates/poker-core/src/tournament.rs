@@ -11,7 +11,7 @@ pub fn blinds(level: u32) -> Result<(Chips, Chips)> {
     };
     Ok((small, add(small, small)?))
 }
-#[derive(Debug, Clone, Serialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct TournamentState {
     pub blind_level: u32,

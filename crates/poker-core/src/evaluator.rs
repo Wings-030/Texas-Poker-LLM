@@ -1,8 +1,8 @@
 use super::*;
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Evaluation {
     pub category: u8,
-    pub name: &'static str,
+    pub name: String,
     pub kickers: Vec<u8>,
     pub cards: [Card; 5],
 }
@@ -68,7 +68,7 @@ fn five(cards: [Card; 5]) -> Evaluation {
     Evaluation {
         cards,
         category,
-        name,
+        name: name.to_owned(),
         kickers,
     }
 }
