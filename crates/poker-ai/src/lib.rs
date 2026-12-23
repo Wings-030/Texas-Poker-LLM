@@ -59,7 +59,7 @@ pub fn equity(
         cards[7 - missing..].copy_from_slice(&sample[..missing]);
         let hero = evaluate(&cards)?;
         let mut tied = 1;
-        for pair in sample[missing..].chunks_exact(2).take(rivals) {
+        for pair in sample[missing..].as_chunks::<2>().0.iter().take(rivals) {
             cards[..2].copy_from_slice(pair);
             match hero.strength().cmp(&evaluate(&cards)?.strength()) {
                 Ordering::Less => continue 'trial,
@@ -210,9 +210,8 @@ mod tests {
             seed as f64 / 4294967296.
         }
     }
-    #[test]
-    fn legacy_heads_up() {
-        let state = GameState::start(
+    fn heads_up(deck: Vec<Card>) -> GameState {
+        GameState::start(
             "g".into(),
             GameConfig {
                 mode: GameMode::Quick,
@@ -226,9 +225,13 @@ mod tests {
                 ("bot".into(), "B".into(), 1000),
             ],
             0,
-            standard(),
+            deck,
         )
-        .unwrap();
+        .unwrap()
+    }
+    #[test]
+    fn legacy_heads_up() {
+        let state = heads_up(standard());
         // Node 24, odds.ts and ai.ts, 3S 5S on the button, same stream reset per call.
         for (level, expected) in [
             (Difficulty::Easy, 9.5 / 30.),
@@ -251,6 +254,21 @@ mod tests {
         assert!(beginner(&state, stream()).is_err());
         let next = state.act("bot", Move::Call, 1).unwrap();
         assert_eq!(beginner(&next, stream()).unwrap().pot_odds, 0.);
+    }
+    #[test]
+    fn legacy_raise_target() {
+        let mut deck = standard();
+        deck.swap(1, 12);
+        deck.swap(3, 25);
+        let state = heads_up(deck);
+        assert_eq!(
+            equity(&state.players()[1].hole_cards, &[], 1, 110, stream()),
+            Ok(96. / 110.)
+        );
+        assert!(matches!(
+            decide(&state, Difficulty::Hard, stream()),
+            Ok(Move::RaiseTo(200))
+        ));
     }
     #[test]
     fn shared_royal_and_draws() {
