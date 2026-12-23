@@ -56,3 +56,7 @@ cargo check --locked -p poker-web --target wasm32-unknown-unknown
 - `feat(ui): implement bilingual i18n and application shell with navigation`
 - `feat(ui): implement HomePage, GamePage, PokerTable, ActionPanel, and card/seat components`
 - `feat(ui): implement SettingsModal panels, StatisticsPage, and ReplayPage`
+
+## 验证记录
+
+51 项原生测试、双目标 Clippy、格式和 WASM 构建通过。无头 Chromium 本地 AI 验证覆盖快速游戏和锦标赛双人局至结束、英文切换、五个设置页签、统计与回放首尾步。九人桌视口宽度 1440、768、390、320 px 均无座位相交或页面横向溢出。浏览器实测发现的筹码插值显示问题已修正。P5 使用内存平台适配器，真实网关和持久化由 P6 接入。
