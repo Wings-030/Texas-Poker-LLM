@@ -1,3 +1,4 @@
+mod gateway;
 mod storage;
 use dioxus::prelude::*;
 use poker_protocol::*;
@@ -38,18 +39,6 @@ impl TableEffects for Web {
         Box::pin(async move { g })
     }
     fn cancel(&self) {}
-}
-impl AiGateway for Web {
-    fn request(&self, _: Api) -> session::Task<ApiResult<serde_json::Value>> {
-        Box::pin(async { Err(Default::default()) })
-    }
-    fn decision(
-        &self,
-        _: PokerAiRequest,
-        _: Rc<dyn Fn(AiStatusEvent)>,
-    ) -> session::Task<ApiResult<DecisionResponse>> {
-        Box::pin(async { Err(Default::default()) })
-    }
 }
 #[component]
 fn WebApp() -> Element {
