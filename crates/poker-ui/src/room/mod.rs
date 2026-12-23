@@ -19,6 +19,8 @@ use settings::SettingsModal;
 use table::Table;
 
 pub trait Platform: AiGateway + Clock + DeckSource + SaveStore + TableEffects {
+    fn unlock_audio(&self);
+    fn reduced_motion(&self) -> bool;
     fn language(&self, en: bool);
 }
 #[derive(Clone, Copy, PartialEq)]
@@ -226,6 +228,7 @@ pub fn PokerApp() -> Element {
             }
         } else {
             div { class: "app card-style-{p.card_style} {anim}",
+                onclick: move |_| app.io().unlock_audio(),
                 header { class: "site-header",
                     button {
                         class: "brand",
