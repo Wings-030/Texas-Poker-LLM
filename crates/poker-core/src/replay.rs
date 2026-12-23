@@ -1,5 +1,5 @@
 use super::*;
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayerAction {
     pub player_id: String,
@@ -11,7 +11,7 @@ pub struct PlayerAction {
     pub timestamp: u64,
     pub label: String,
 }
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HandResult {
     pub winner_ids: Vec<String>,
@@ -20,7 +20,7 @@ pub struct HandResult {
     pub net: ById<Net>,
     pub reason: Reason,
 }
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReplayStep {
     pub index: usize,
@@ -34,7 +34,7 @@ pub struct ReplayStep {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub action: Option<PlayerAction>,
 }
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SeatRecord {
     pub id: String,
@@ -42,7 +42,7 @@ pub struct SeatRecord {
     pub seat: usize,
     pub starting_chips: Chips,
 }
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HandRecord {
     pub id: String,

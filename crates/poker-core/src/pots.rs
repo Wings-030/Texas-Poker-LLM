@@ -1,12 +1,12 @@
 use super::*;
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SidePot {
     pub amount: Chips,
     pub cap: Chips,
     pub eligible_player_ids: Vec<String>,
 }
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Award {
     pub pot_index: usize,
