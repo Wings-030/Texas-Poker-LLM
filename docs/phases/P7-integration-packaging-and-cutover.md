@@ -45,3 +45,20 @@ cargo check --locked -p poker-web --target wasm32-unknown-unknown
 - `build: add pure Rust Web release build and server launch scripts`
 - `docs: update bilingual READMEs for pure Rust Dioxus Web and Axum server`
 - `chore: remove legacy React, Express, and Node.js files after cutover sign-off`
+
+## 发布与回滚记录
+
+- 用户明确批准迁移 CSS 并删除旧工程。清理提交为 `89ba26d`，清理前的源代码见 `ffa2fe5`。需要旧版启动脚本时参照 `4500cf1`。
+- Linux 上实际运行 `./start.sh`，构建 Dioxus Web 和 Axum Release 包。默认端口 3000 的健康检查、双人开局、刷新续玩及配置读取通过。清理前旧版 114 项测试和 Vite 构建通过。清理后格式、工作区 Clippy、WASM Clippy、WASM check 及 53 项原生测试通过，无跳过。
+- 使用临时浏览器数据验证 React + Axum、Dioxus + Express 及 Dioxus + Axum。同源下旧版双人桌翻牌前保存，切换到 Rust 版继续行动并写入，再切回旧版恢复牌桌。反向代理按块转发模拟模型 SSE，取消、日志下载与清空通过。重建服务后访客配置清空，日志仍按访客隔离。
+- Chromium 和 Firefox ESR 九人桌测试覆盖 390×844、768×1024、1366×768、1920×1080。Firefox 的 390 宽度使用同源 iframe。两浏览器另测 1.25 和 1.5 设备像素倍率，未发现页面横向溢出。Chromium Web Audio 事件确认振荡器和增益节点创建，静音后未新增节点，快速动画时长 135 ms，减少动效时无飞行项。
+- 未实测移动 Safari、Windows 批处理、物理设备音质或浏览器菜单缩放。设备倍率测试仅覆盖像素缩放。
+
+### 性能抽样
+
+同一云机器、Chromium 新上下文、Axum 回环地址，每版交替运行三次取中位数。首屏字节数为开始按钮可见后 300 ms 内采集的导航和资源 encodedBodySize 合计。九人桌采用即时速度、无外部模型，从点击开始到首次可操作或结算，含浏览器交互与回退请求。随机发牌会影响耗时。
+
+| 版本 | 首屏字节 | 开始按钮可见 | 九人桌首次可操作或结算 |
+| --- | ---: | ---: | ---: |
+| React + Vite | 2,604,687 | 380 ms | 1,073 ms |
+| Dioxus Release | 5,196,485 | 437 ms | 633 ms |

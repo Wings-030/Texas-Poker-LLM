@@ -15,7 +15,7 @@
 | **P4** | [P4-session-and-save-v1.md](P4-session-and-save-v1.md) | 会话调度状态机、单一提交权、统计与 `SaveData v1` 编解码 | `crates/poker-session`、`tests/fixtures/saves/` | `DONE` | `eb18ed0` |
 | **P5** | [P5-dioxus-ui-complete.md](P5-dioxus-ui-complete.md) | 完整 Dioxus Web 界面（大厅/牌桌/设置/统计/回放）与双语 | `crates/poker-ui`（完整版） | `DONE` | `1ff086d` |
 | **P6** | [P6-animations-audio-and-storage.md](P6-animations-audio-and-storage.md) | 完整 RSX 动画、6 种纯 Rust Web Audio、IndexedDB 与 Fetch/SSE 网关 | `apps/web`、`poker-ui`（完整演出） | `DONE` | `ded5c23` |
-| **P7** | [P7-integration-packaging-and-cutover.md](P7-integration-packaging-and-cutover.md) | Web 发布构建、新旧交叉联调、回滚演练、文档修订与旧版清理 | Release 产物、文档更新、纯 Rust 仓库收官 | `TODO` | — |
+| **P7** | [P7-integration-packaging-and-cutover.md](P7-integration-packaging-and-cutover.md) | Web 发布构建、新旧交叉联调、回滚演练、文档修订与旧版清理 | Release 产物、文档更新、纯 Rust 仓库收官 | `DONE` | `89ba26d` |
 
 ## 依赖拓扑
 
