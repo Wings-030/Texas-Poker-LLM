@@ -55,3 +55,9 @@ cargo check --locked -p poker-web --target wasm32-unknown-unknown
 - `feat(llm): implement config store, SSRF-safe transport, coordinator, parser, and sanitized logger`
 - `feat(server): implement Axum HTTP/SSE server covering all 13 /api/* endpoints`
 - `test(server): add visitor isolation, SSRF, retry, and streaming contract tests`
+
+## 7. 本地验证记录
+
+- 纯 Rust 测试对应关系：apiClient、providerDns、transportRegressions 由 provider 模块覆盖，responseParser、requestCoordinator、configLogger 由 poker-llm 测试与 HTTP 契约测试覆盖，promptBuilder 和 visitorIsolation 由 apps/server/tests/http.rs 覆盖。
+- 使用原 React dist、Axum 和本机 mock，在两个独立无头 Chromium 上下文中操作设置面板保存配置、列出模型、测试连接。通过浏览器同源请求提交旧版 buildPokerAIRequest 生成的请求，验证普通和 SSE 决策、跨访客取消拒绝、主动取消与日志隔离。日志下载、正文脱敏、二次确认由 HTTP 测试检查。未人工逐项点击游戏内操作。
+- 初次集成测试发现嵌套路由已移除 /api 前缀，健康检查被要求携带访客凭据。修正路径后全部 44 项测试、Clippy、格式与 Web 编译通过。

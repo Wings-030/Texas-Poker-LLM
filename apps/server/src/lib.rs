@@ -52,7 +52,7 @@ async fn context(State(app): State<App>, mut req: Request, next: Next) -> Respon
         .cloned()
         .unwrap_or_else(|| Uuid::new_v4().to_string().parse().unwrap());
     let mut res = async {
-        if req.uri().path() != "/api/health" {
+        if req.uri().path() != "/health" {
             let Some(token) = req
                 .headers_mut()
                 .remove("x-poker-client-token")
