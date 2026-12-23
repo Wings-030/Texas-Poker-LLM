@@ -59,3 +59,28 @@ cargo check --locked -p poker-web --target wasm32-unknown-unknown
 - `test(fixtures): freeze legacy poker engine differential fixtures`
 - `feat(core): implement pure Rust poker engine, evaluator, pots, and tournament rules`
 - `test(core): add rule differential tests and proptest invariants`
+## 7. P1 自动化验收记录
+
+旧版基线取自 `f92fa23` 的 TypeScript 引擎，在 Node 24 中直接调用旧版函数。基线提交 `c9d62e3`，核心实现 `f3b15fa`，测试与显式动作输入 `330d567`。本轮样本未发现规则差异。
+
+- [静态样本](../../tests/fixtures/core/) 中的 `rules.json` 覆盖标准牌序、固定随机值 0.5 的 Fisher-Yates、19 组牌型、6 组分池和第 0～13 级盲注。其余 16 个文件共 97 次行动。每手输入包括手前筹码、上手按钮、完整牌序和动作三元组（玩家 ID、动作类型、下注或加注目标额）。时间固定为 1700000000000 毫秒，起始盲注 50/100，锦标赛样本每手升一级。
+- [差分测试](../../crates/poker-core/tests/legacy.rs) 核对每手初始状态和每次行动后的状态，覆盖合法动作、实际扣款、行动席、投入额、牌序游标、公共牌、底池和锦标赛名次。终局按完整 JSON 比对 HandRecord，包含 ReplayStep、亮牌、最佳五张、分池份额和净收益。测试内部快照含底牌，仅供核对发牌顺序。对外历史由独立字段白名单生成。
+- [回归与属性测试](../../crates/poker-core/tests/properties.rs) 每轮生成 1,024 个 2～9 人牌局，包含短筹码和接近安全整数上限的筹码分布。逐步验证行动权、发牌、筹码守恒、亮牌范围与终局。另测越界金额、错误行动和多手轮庄。
+- 第 4 节全部通过，另通过 `cargo check --locked -p poker-core --target wasm32-unknown-unknown`。原生测试共 31 项，其中核心 26 项、UI 5 项。P1 不包含 UI 接线。
+
+### 旧版用例映射
+
+| 旧版测试文件 | 规则场景 | Rust 测试名 |
+| --- | --- | --- |
+| deck.test.ts | 52 张唯一牌、洗牌、连续发牌、牌堆不足 | deck_and_draw |
+| handEvaluator.test.ts | 十类牌型、小顺、禁止跨 A、七选五、两对及踢脚、公共牌平手 | categories_and_kickers |
+| betting.test.ts | 面对下注、自由弃牌、加注上下限、跟注扣款、短码全下、弃牌即结算 | bounds_and_turns、hidden、short_call |
+| pots.test.ts | 单池、边池、弃牌贡献、均分、余筹、分池不同赢家 | pot_layers_and_remainders |
+| gameFlow.test.ts | 按传入名单排座、拒绝重复 ID | selected_seats |
+| tournament.test.ts | 五手升级、盲注扩展、淘汰与冠军、跳过空席 | level_and_rotation、blind_levels、rank0～2、six、nine |
+| ruleRegressions.test.ts | 不足额全下关闭加注、未行动者与累计重开、关闭后全下跟注 | closed、reopen、short_call |
+| ruleRegressions.test.ts | 小盲已覆盖短大盲、单挑实际跟注、多人名义盲注 | covered、short_bb、multi |
+| ruleRegressions.test.ts | 摊牌退款且未赢池、弃牌退款、全下跟注与加注对 PFR 的影响 | refund、fold、exact、increase、all_in_pfr |
+| ruleRegressions.test.ts | 同手淘汰三种手前筹码排列、并列、剩两人时排序与人类出局 | rank0、rank1、rank2、simultaneous_exits |
+
+PFR 与摊牌胜场在此阶段核对单手记录中的行动、下注变化和赢家。跨手累计统计归 P4。允许的最小加注目标超过 JS 安全整数时，核心返回空目标并禁用普通加注。
