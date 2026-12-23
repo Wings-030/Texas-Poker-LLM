@@ -1,0 +1,159 @@
+//! Native-only provider services. No visitor credentials are persisted.
+use poker_protocol::*;
+use serde_json::{json, Value};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+};
+pub use tokio_util::sync::CancellationToken;
+mod decisions;
+pub use decisions::*;
+pub type Result<T> = std::result::Result<T, Box<BackendError>>;
+pub fn error(kind: &str, status: u16) -> Box<BackendError> {
+    Box::new(BackendError {
+        kind: kind.into(),
+        message: kind.replace('_', " "),
+        http_status: Some(status),
+        timed_out: kind == "REQUEST_TIMEOUT",
+        cancelled: kind == "REQUEST_CANCELLED",
+        ..Default::default()
+    })
+}
+
+#[derive(Clone, Default)]
+pub struct Configs(Arc<Mutex<HashMap<String, BackendConfigInput>>>);
+fn preserve(input: &mut Value, old: &Value) {
+    match input {
+        Value::Object(map) => {
+            for (k, v) in map {
+                preserve(v, &old[k])
+            }
+        }
+        Value::Array(items) => {
+            for (i, v) in items.iter_mut().enumerate() {
+                preserve(v, &old[i])
+            }
+        }
+        Value::String(s) if s == REDACTED => *input = old.clone(),
+        _ => {}
+    }
+}
+impl Configs {
+    pub fn read(&self, scope: &str) -> BackendConfigInput {
+        self.0
+            .lock()
+            .unwrap()
+            .get(scope)
+            .cloned()
+            .unwrap_or_default()
+    }
+    pub fn clear(&self, scope: &str) {
+        self.0.lock().unwrap().remove(scope);
+    }
+    pub fn update(&self, scope: &str, patch: Value) -> Result<PublicConfig> {
+        let mut store = self.0.lock().unwrap();
+        let old = store.get(scope).cloned().unwrap_or_default();
+        let mut merged = json!(old);
+        for (k, v) in patch
+            .as_object()
+            .ok_or_else(|| error("INVALID_CONFIG", 400))?
+        {
+            if k == "apiKey" && v.as_str().is_none_or(|s| s.trim().is_empty()) {
+                continue;
+            }
+            let mut value = v.clone();
+            preserve(&mut value, &merged[k]);
+            merged[k] = value;
+        }
+        let mut config: BackendConfigInput =
+            serde_json::from_value(merged).map_err(|_| error("INVALID_CONFIG", 400))?;
+        config.api_key = if config.clear_api_key {
+            None
+        } else {
+            config.api_key.map(|s| s.trim().to_owned())
+        };
+        config.clear_api_key = false;
+        let s = &mut config.settings;
+        s.api_base_url = s.api_base_url.trim().into();
+        s.model = s.model.trim().into();
+        s.max_retries = s.max_retries.min(5);
+        s.timeout_ms = s.timeout_ms.clamp(1000, 600000);
+        s.retry_delay_ms = s.retry_delay_ms.min(30000);
+        s.log_retention_days = s.log_retention_days.clamp(1, 3650);
+        s.temperature = s.temperature.map(|n| n.clamp(0., 2.));
+        s.top_p = s.top_p.map(|n| n.clamp(0., 1.));
+        s.max_tokens = s.max_tokens.map(|n| n.clamp(1, 200000));
+        let public = config.public();
+        store.insert(scope.to_owned(), config);
+        Ok(public)
+    }
+}
+
+type Request = (String, String);
+type Seat = (String, String, String);
+#[derive(Default)]
+struct Index {
+    seats: std::collections::HashSet<Seat>,
+    active: HashMap<Request, CancellationToken>,
+}
+#[derive(Clone, Default)]
+pub struct Coordinator(Arc<Mutex<Index>>);
+pub struct Guard {
+    owner: Coordinator,
+    seat: Seat,
+    request: Request,
+    pub token: CancellationToken,
+}
+impl Drop for Guard {
+    fn drop(&mut self) {
+        self.token.cancel();
+        let mut index = self.owner.0.lock().unwrap();
+        index.seats.remove(&self.seat);
+        index.active.remove(&self.request);
+    }
+}
+impl Coordinator {
+    pub fn begin(&self, scope: &str, id: &Identity) -> Result<Guard> {
+        if [
+            &id.game_id,
+            &id.hand_id,
+            &id.turn_id,
+            &id.character_id,
+            &id.request_id,
+        ]
+        .iter()
+        .any(|v| v.trim().is_empty())
+        {
+            return Err(error("INVALID_RESPONSE", 400));
+        }
+        let mut index = self.0.lock().unwrap();
+        let seat = (scope.into(), id.game_id.clone(), id.character_id.clone());
+        let request = (scope.into(), id.request_id.clone());
+        if index.active.contains_key(&request) || !index.seats.insert(seat.clone()) {
+            return Err(error("CONCURRENT_REQUEST", 409));
+        }
+        let token = CancellationToken::new();
+        index.active.insert(request.clone(), token.clone());
+        Ok(Guard {
+            owner: self.clone(),
+            seat,
+            request,
+            token,
+        })
+    }
+    pub fn cancel(&self, scope: &str, id: &str) -> bool {
+        let token = self
+            .0
+            .lock()
+            .unwrap()
+            .active
+            .get(&(scope.into(), id.into()))
+            .cloned();
+        if let Some(t) = token {
+            t.cancel();
+            true
+        } else {
+            false
+        }
+    }
+}
