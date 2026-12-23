@@ -178,3 +178,67 @@ async fn http_contract() {
     task.abort();
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[tokio::test]
+async fn restart_keeps_only_scoped_logs_and_serves_wasm() {
+    let (provider, task) = poker_mock_provider::spawn().await.unwrap();
+    let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+    let dist = root.join("dist");
+    std::fs::create_dir_all(&dist).unwrap();
+    std::fs::write(dist.join("index.html"), "lobby").unwrap();
+    std::fs::write(dist.join("app.wasm"), b"\0asm").unwrap();
+    let client = Client::builder()
+        .no_proxy()
+        .timeout(Duration::from_secs(6))
+        .build()
+        .unwrap();
+    let mut log_id = String::new();
+    for restart in [false, true] {
+        let app = poker_server::router(root.join("logs"), dist.clone(), true);
+        let tcp = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .unwrap();
+        let base = format!("http://{}", tcp.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(tcp, app).await.unwrap() });
+        assert_eq!(
+            client
+                .get(&base)
+                .send()
+                .await
+                .unwrap()
+                .text()
+                .await
+                .unwrap(),
+            "lobby"
+        );
+        let wasm = client.get(format!("{base}/app.wasm")).send().await.unwrap();
+        assert_eq!(wasm.headers()["content-type"], "application/wasm");
+        let api = |verb: &str, path: &str, who: &str| {
+            client
+                .request(verb.parse().unwrap(), format!("{base}/api/{path}"))
+                .header("X-Poker-Client-Token", who.repeat(64))
+        };
+        assert_eq!(
+            read(api("GET", "config", "a")).await["config"]["apiKeyConfigured"],
+            false
+        );
+        if !restart {
+            let config=read(api("POST","config","a").json(&json!({"apiBaseUrl":format!("http://{provider}"),"apiKey":"fake-restart-test","model":"mock-normal"}))).await;
+            assert_eq!(config["config"]["apiKeyConfigured"], true);
+            assert_eq!(read(api("POST", "test", "a")).await["ok"], true);
+            log_id = read(api("GET", "logs", "a")).await["logs"][0]["id"]
+                .as_str()
+                .unwrap()
+                .into();
+        } else {
+            let path = format!("logs/{log_id}");
+            assert_eq!(read(api("GET", &path, "a")).await["ok"], true);
+            assert_eq!(read(api("GET", &path, "b")).await["ok"], false);
+            assert_eq!(read(api("GET", "logs", "b")).await["logs"], json!([]));
+        }
+        server.abort();
+        let _ = server.await;
+    }
+    task.abort();
+    std::fs::remove_dir_all(root).unwrap();
+}
