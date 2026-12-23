@@ -90,4 +90,4 @@ cargo build --locked --release -p poker-server
 
 Copyright (c) 2026 Texas Hold’em LLM contributors.
 
-采用 [GNU AGPL-3.0-only](LICENSE)。美术资源来源及大厅背景生成提示词见[美术说明](docs/ART_DIRECTION.md)。
+采用 [GNU AGPL-3.0-only](LICENSE)。[大厅背景图](public/art/poker-room.png) 由 OpenAI 图像生成工具制作。

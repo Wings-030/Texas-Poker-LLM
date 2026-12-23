@@ -5,7 +5,7 @@ Repository-level engineering constraints. Every agent working in this repository
 ## 1. Scope & Sources of Truth
 
 - **Goal**: Maintain the single-player No-Limit Texas Hold’em app **Texas Hold’em LLM** as a pure Rust codebase targeting **Web (Dioxus WASM + Axum HTTP/SSE backend)**. Desktop/mobile native clients are **out of current scope** (do not add Windows Desktop, SQLite, or native audio crates).
-- **Authoritative Docs**: Follow `docs/RUST_DIOXUS_REFACTOR.md` for overall architecture and contracts, `docs/phases/README.md` and `docs/phases/P0-*.md`–`P7-*.md` for phase-by-phase execution scope and acceptance gates, and `docs/ART_DIRECTION.md` for visual/asset standards. If legacy `README` files conflict with source code (e.g., visitor keys stored in memory only), follow the source code and `docs/RUST_DIOXUS_REFACTOR.md`.
+- Use `README.md` and `README.zh-CN.md` for setup and usage. Check the workspace code, tests and fixtures for current behavior and contracts.
 - **Product Boundary**: Keep single-player virtual-chip gameplay (1–8 AI opponents; Quick Game and Single-Table Tournament). Do not introduce real-money gambling or authoritative multiplayer poker servers.
 - **License**: `AGPL-3.0-only`. Never alter the license, strip copyright notices, or add license-incompatible dependencies or unlicensed assets.
 - **Cutover**: The legacy implementation was retired in `89ba26d` with explicit user approval. Use the frozen fixtures in `tests/fixtures/` and the history at `ffa2fe5` for differential checks.
@@ -44,16 +44,11 @@ Repository-level engineering constraints. Every agent working in this repository
 
 ## 4. Engineering & Build Discipline
 
-- **Phase-Driven Development Protocol (Mandatory)**:
-  1. **Execute Strictly in Order (`P0 → P7`)**: Follow the phase roadmap in `docs/phases/README.md`. Never skip prerequisites or start the next phase until the current phase passes all automated gates and receives explicit user (PM) sign-off.
-  2. **Read Before Coding**: Before writing code for any phase, read its dedicated specification (`docs/phases/P<n>-*.md`) in full and confirm its **In Scope**, **Out of Scope**, and **Verification Gates**.
-  3. **Strict Scope Containment**: Deliver only the current phase (or a user-scoped sub-task within it). Never silently implement future-phase features or dump thousands of unverified lines across multiple phases.
-  4. **Mandatory Phase Exit Loop**: At the end of every phase: (a) run all automated gates listed in that phase's spec, (b) present a clear report separating automated results from the PM manual acceptance checklist, (c) update the phase status and commit hash in `docs/phases/README.md` upon completion, and (d) wait for user sign-off before advancing to `P<n+1>`.
 - **Differential & Contract Testing**: Verify Rust against the frozen static fixtures before updating contracts. When behavior diverges, never silently weaken assertions—record the reproduction input and both outputs for the user to adjudicate.
 - **Build Hygiene**:
   - Configure root `Cargo.toml` `[profile.dev]` to trim debug symbols (e.g., `debug = "line-tables-only"`) and enable `[profile.dev.package."*"] opt-level = 1` to control `target/` growth and link times.
-  - Starting from `P0`, verify the Web (`wasm32-unknown-unknown`) target compiles after every change.
-- **Required Phase Verification Gates (run before every commit)**:
+  - Verify the Web (`wasm32-unknown-unknown`) target compiles after every change.
+- **Required Verification Gates (run before every commit)**:
   ```sh
   cargo fmt --all -- --check
   cargo clippy --locked -p poker-core -p poker-ai -p poker-session -p poker-protocol -p poker-ui -p poker-llm -p poker-server -p poker-mock-provider --all-targets -- -D warnings
@@ -61,7 +56,6 @@ Repository-level engineering constraints. Every agent working in this repository
   cargo test --locked -p poker-core -p poker-ai -p poker-session -p poker-protocol -p poker-ui -p poker-llm -p poker-server -p poker-mock-provider
   cargo check --locked -p poker-web --target wasm32-unknown-unknown
   ```
-  (Before all crates exist in early phases, run the corresponding subset for existing crates.)
 - **Honest Verification Reporting**: For UI, animation, audio, IndexedDB, or Web deployment changes, explicitly separate automated checks passed from manual checks requiring user confirmation. Never claim unexecuted checks.
 
 ## 5. Git & Collaboration Rules
