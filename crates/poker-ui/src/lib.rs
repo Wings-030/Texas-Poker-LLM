@@ -8,3 +8,5 @@ pub use prototype::PokerPrototypeApp;
 pub mod avatar;
 pub mod cards;
 pub mod i18n;
+mod room;
+pub use room::{Platform, PokerApp};
