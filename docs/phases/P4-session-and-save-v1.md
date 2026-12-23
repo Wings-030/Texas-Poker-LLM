@@ -57,3 +57,8 @@ cargo check --locked -p poker-web --target wasm32-unknown-unknown
 - `test(fixtures): add desensitized SaveData v1 legacy round-trip fixtures`
 - `feat(session): implement GameSession state machine, single-commit guard, stats, and SaveData v1 codec`
 - `test(session): add cancellation race tests and SaveData v1 round-trip verification`
+
+## 7. 验证记录
+
+- 使用旧版 createGame、startNextHand、performAction、createHandRecord 和 addHandToStatistics，从 P1 牌序产生 tests/fixtures/saves。legacy.json 表示早期缺字段存档。301 手边界在测试中展开，避免提交数百份重复数据。
+- 通过 49 项原生测试、格式、双目标 Clippy、Web 与 poker-session WASM 检查。会话测试使用显式时间、固定随机源和直接注入 final/取消事件，覆盖相同时间戳的两种到达顺序。网络退避期间取消另由 P3 的 mock_matrix 验证。
