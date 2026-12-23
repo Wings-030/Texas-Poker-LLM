@@ -1,67 +1,77 @@
 # Texas Hold’em LLM
 
-English | [简体中文](README.zh-CN.md)
+**English** · [简体中文](README.zh-CN.md)　|　[Run locally](#run-locally) · [Connect an LLM](#connect-an-llm) · [Saves and recovery](#saves-and-recovery)
 
-A single-player No-Limit Texas Hold’em game with a private poker-room aesthetic. Sit down with 1–8 computer opponents, play a quick game or a single-table tournament, and review each hand afterward. Connect an optional LLM API to give the opponents distinct personalities, playing styles, and table talk.
+Play no-limit Texas Hold’em in your browser against 1–8 computer opponents. Choose a quick game with fixed blinds or a single-table tournament with rising blinds. **You can play without an API key.** This is a single-player game with virtual chips.
 
-Play in your browser or run the project on your own machine. No API key is required to play with built-in strategies. All chips are virtual; there are no real-money transactions or multiplayer games.
-
-## Preview
-
-An emerald felt table, champagne-gold accents, custom card backs, and eight illustrated character icons carry the visual theme from the lobby to the table. The layout adapts to desktop and mobile screens.
-
-**Lobby**
-
-![Lobby with game modes, opponent selection, and poker artwork](docs/previews/lobby.jpg)
-
-**At the table**
-
-![Nine-player table with community cards, chips, and betting controls](docs/previews/table.jpg)
-
-## Features
-
-- **No-Limit rules:** blinds, minimum raises, all-ins, showdowns, split pots, and multi-player side pots.
-- **Two ways to play:** quick games with fixed blinds, or single-table tournaments with rising blinds and player elimination.
-- **Your table, your pace:** choose 1–8 opponents, starting chips, blinds, AI difficulty, and game speed.
-- **Optional LLM opponents:** enable model decisions per character and customize their personality, playing style, and additional prompt. Built-in heuristic strategies are also available.
-- **Statistics and replay:** track VPIP, PFR, WTSD, W$SD, net chips, streaks, and starting-hand results; replay each action while keeping unshown opponent cards hidden.
-- **Automatic saves:** retain the active game and up to 300 hands in the browser, with JSON import and export.
-- **Chinese and English:** switch languages in the header, with responsive layouts, animations, sound effects, and optional beginner assistance.
+![Six players on the flop, with 300 chips in the pot and action on the player](docs/previews/table-en.jpg)
 
 ## Run locally
 
-Install Rust via [rustup](https://rustup.rs/). Run these commands from the repository root. The toolchain file pins Rust 1.100.1 and the WASM target. The first build downloads dependencies and Dioxus tools.
+The game runs in your browser as a Rust WebAssembly app built with Dioxus. A local Axum server delivers the page and handles model requests. You do not need Node.js or npm.
+
+### First-time setup
+
+1. Install [Git](https://git-scm.com/downloads) and [Rustup](https://rustup.rs/). On Windows, follow Rustup’s prompts to install the MSVC C++ build tools. Reopen your terminal after installation.
+2. Run the commands below. If you downloaded the source ZIP from GitHub, extract it, open a terminal in the folder containing `Cargo.toml`, and start with `rustup show`.
 
 ```sh
+git clone https://github.com/Wings-030/Texas-Poker-LLM.git
+cd Texas-Poker-LLM
 rustup show
 cargo install dioxus-cli --version 0.7.10 --locked
 ```
 
-Run `./start.sh` on Linux or macOS, or `start.bat` on Windows. The script builds Dioxus Web and starts Axum. Open http://127.0.0.1:3000/ and stop the server with Ctrl+C. No Node.js installation is needed.
+The [toolchain file](rust-toolchain.toml) selects Rust 1.100.1 and the `wasm32-unknown-unknown` target. The first installation and build need internet access and may take several minutes.
+
+### Start the game
+
+| System | From the repository root |
+| --- | --- |
+| Windows | Double-click `start.bat` or run `.\start.bat` in PowerShell. |
+| macOS / Linux | Run `./start.sh`. If the extracted script lacks execute permission, run `sh start.sh`. |
+
+When the terminal shows `Running` and `poker-server`, **open [http://127.0.0.1:3000/](http://127.0.0.1:3000/) in your browser**. Keep the terminal open while playing. Press Ctrl+C to stop the server. Opening `index.html` directly will not start the game.
+
+<details>
+<summary>Trouble opening the page?</summary>
+
+- If the shell cannot find `dx`, reopen the terminal and run `dx --version`. Check that Cargo’s bin directory is on your PATH.
+- Open the [health endpoint](http://127.0.0.1:3000/api/health). A running server returns JSON containing `"ok":true`. If the connection fails, look for the first error in the terminal.
+- If port 3000 is busy, run `PORT=3001 sh start.sh` on macOS or Linux. In PowerShell, run `$env:PORT = "3001"` followed by `.\start.bat`. Open [http://127.0.0.1:3001/](http://127.0.0.1:3001/). Your browser keeps separate saves for each port.
+
+</details>
+
+## Your first hand
+
+Select **EN** in the header, choose **Quick Game** and keep the default 5,000 chips and 25/50 blinds. Click character cards to add or remove opponents, then select **Take a Seat**. The lobby below shows the default six-player setup.
+
+![Lobby with game modes on the left and controls for blinds, difficulty, speed and opponents on the right](docs/previews/lobby-en.jpg)
+
+- **Table** enables legal actions as the hand progresses. When several players go all-in, the game settles each side pot separately.
+- **Preferences** controls sound, animation, automatic advancement and beginner assistance.
+- **Stats** tracks hands played, VPIP, preflop raises and net chips. **Replays** lets you step through the action while keeping unshown opponents’ cards hidden.
 
 ## Connect an LLM
 
-The backend supports the OpenAI Chat Completions protocol. Supply a compatible provider’s base URL, API key, and model name.
+Optionally connect a provider that supports OpenAI Chat Completions. **Connection tests and model decisions may incur charges.**
 
-1. Open **Preferences → AI API Settings**.
-2. Enter the connection details, such as a base URL ending in `/v1`.
-3. Click **Get Models** to save the current connection details and fetch models immediately, even with a blank model field. Select a model, then test the connection; tests also save the current form first. If discovery is unavailable, enter the model name manually.
-4. Open **Character AI** to enable LLM decisions and set additional prompts for individual opponents.
-5. Use **Default Prompts** to edit each character’s personality and playing style.
+1. Open **Preferences** and select the fourth tab, **AI API 设置**. Enter your API base URL, usually ending in `/v1`, and your API key.
+2. Choose **Load Model List** or enter a model name manually. Select **Test Connection** to verify it. Both actions save the current form first.
+3. Under **Character AI**, check **Use model** for each opponent you want to connect. Turn it off for the others. Characters share a provider connection and can have different personalities, playing styles and prompts.
 
-**API connection, model, and sampling settings are shared by the characters in your browser’s configuration.** The per-character controls select whether to use the model and how the character is prompted; they do not select separate models.
-
-Model actions are checked against the rules engine. Missing configuration, failed requests, or invalid responses lead to a legal fallback action; malformed responses may also be retried or repaired. LLM quality and speed depend on the provider. API calls, including connection tests, use your provider account and may incur charges.
+Built-in strategies take over when the provider is unavailable. You can also cancel a pending decision. **Provider settings and keys live in server memory** and must be entered again after a restart. Same-origin tabs share a visitor credential. The server stores logs per visitor, and detailed logs may contain hand data.
 
 ## Saves and recovery
 
-IndexedDB stores the game, preferences, statistics and latest 300 hands per browser origin. Keep the same scheme, host and port across upgrades. Legacy localStorage saves migrate only when the database has no record. Before changing devices or clearing site data, export v1 JSON from Statistics. Import it on the new device to resume. Retry a failed read before clearing anything. If a write fails, retry or export the current game before closing the tab.
+IndexedDB stores the current game, preferences, lifetime stats and latest 300 hands. Open the same browser at the same address and choose **Resume game**. Keep the scheme, hostname and port unchanged across upgrades. Browsers keep separate saves for `localhost` and `127.0.0.1`.
 
-Same-origin tabs share a random visitor credential in localStorage. Provider settings and API keys live in server memory and must be reentered after a restart. Save exports omit both the visitor credential and API keys. Per-visitor logs remain on the server and detailed logs may include game content. Restrict filesystem access.
+- Before changing devices or clearing site data, open **Stats** and select **导出存档** (export). Use **导入存档** (import) to restore the v1 JSON file. Exports omit the API key and visitor credential.
+- The app migrates a legacy localStorage save only when IndexedDB has no record. If a read fails, retry before clearing any data. If autosave fails, retry or export your current progress before closing the tab.
 
 ## Development and deployment
 
-`apps/web` hosts the WASM browser adapters. `apps/server` serves HTTP and SSE. The engine, AI, protocol, session, UI and provider crates live in `crates/`. Check native and browser targets separately, then build the release.
+The [Web client](apps/web) handles browser storage, audio and network requests. The [Axum server](apps/server) serves static files and the API. The [workspace crates](crates) implement the poker engine, local AI, model protocol, session and UI.
 
 ```sh
 cargo test --locked --workspace --exclude poker-web
@@ -70,12 +80,14 @@ dx build --package poker-web --platform web --release --locked
 cargo build --locked --release -p poker-server
 ```
 
-When starting the binary directly, set `POKER_DIST` to `target/dx/poker-web/release/web/public` (default directory `dist`). The server binds to 127.0.0.1. `PORT` defaults to 3000 and `AI_LOG_DIR` to `logs`. `DEBUG_AI=true` enables the health endpoint’s debug flag. Deploy behind an HTTPS reverse proxy with buffering disabled for SSE.
+When launching the server binary directly, set `POKER_DIST` to `target/dx/poker-web/release/web/public`. The launch scripts set this for you. The server binds to `127.0.0.1`. `PORT` defaults to `3000` and `AI_LOG_DIR` to `logs`. Set `DEBUG_AI=true` to enable the health endpoint’s debug flag. For public deployments, use an HTTPS reverse proxy, disable response buffering for SSE and restrict access to the log directory.
 
-For trusted local testing, run `cargo run --locked -p poker-mock-provider` and start `AI_ALLOW_PRIVATE_ENDPOINTS=true ./start.sh` in another terminal. Enter `http://127.0.0.1:3999/v1`, a dummy key and model `mock-stream`. Enable streaming. Keep private endpoints disabled on public servers because the switch grants all visitors access to internal destinations.
+### Local mock provider
 
-## License and Artwork
+Run `cargo run --locked -p poker-mock-provider`. In a second terminal on macOS or Linux, run `AI_ALLOW_PRIVATE_ENDPOINTS=true ./start.sh`. Enter `http://127.0.0.1:3999/v1`, a dummy key and model `mock-stream`, then enable streaming. This switch lets all visitors reach private network destinations. Use it only for trusted local tests and keep it disabled on public servers.
+
+## License and artwork
 
 Copyright (c) 2026 Texas Hold’em LLM contributors.
 
-Released under the [GNU Affero General Public License version 3](LICENSE) (AGPL-3.0-only). See [Art Direction](docs/ART_DIRECTION.md) for visual assets, the generated lobby artwork’s prompt, and verification notes.
+Licensed under [GNU AGPL-3.0-only](LICENSE). See [Art Direction](docs/ART_DIRECTION.md) for asset credits and the lobby artwork prompt.
