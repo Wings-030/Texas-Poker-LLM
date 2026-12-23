@@ -1,3 +1,4 @@
+mod storage;
 use dioxus::prelude::*;
 use poker_protocol::*;
 use poker_session::{self as session, *};
@@ -48,17 +49,6 @@ impl AiGateway for Web {
         _: Rc<dyn Fn(AiStatusEvent)>,
     ) -> session::Task<ApiResult<DecisionResponse>> {
         Box::pin(async { Err(Default::default()) })
-    }
-}
-impl SaveStore for Web {
-    fn load(&self) -> session::Task<StorageResult<SaveDataV1>> {
-        Box::pin(async { Ok(Default::default()) })
-    }
-    fn write(&self, _: SaveDataV1) -> session::Task<StorageResult<()>> {
-        Box::pin(async { Ok(()) })
-    }
-    fn export(&self, _: String) -> StorageResult<()> {
-        Err("storage offline".into())
     }
 }
 #[component]
