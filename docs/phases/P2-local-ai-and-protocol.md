@@ -52,3 +52,16 @@ cargo check --locked -p poker-web --target wasm32-unknown-unknown
 
 - `feat(ai): implement local heuristic AI and Monte Carlo odds in poker-ai`
 - `feat(protocol): define shared DTOs, character registry, and allowlist AI state projection`
+
+## 7. 验证记录
+
+- 用 Node 24 调用旧版 odds.ts 和 ai.ts，以 123 为种子，按 `x = (1664525*x + 1013904223) mod 2^32` 生成采样，单挑按钮位 3S 5S 三档权益分别为 9.5/30、22.5/65、40/110，均跟注。AS AH 困难档为 96/110，加注至 200。对应 Rust 用例为 legacy_heads_up 和 legacy_raise_target。
+- `cargo run --release --locked -p poker-ai --example measure` 在当前 Linux x86_64 云环境中每组执行 50 次，每次 110 轮。下表为单次均值，单位 ms。实际浏览器帧耗时仍需在 WASM 端测量。
+
+| 人数 | 翻牌前 | 河牌 |
+|---|---:|---:|
+| 2 | 0.477 | 0.322 |
+| 6 | 0.699 | 1.181 |
+| 9 | 1.477 | 1.232 |
+
+- pokerAiState 与 aiCharacterSettings 分别对应 poker-protocol 的 acting_seat_only 和 registry_and_overrides。secret_free_config 检查密钥预览与嵌套字段脱敏。cardAssets 对应 poker-ui 的 unique_artwork。
