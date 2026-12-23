@@ -14,6 +14,7 @@ for %%F in (index.html cards\Back-Club.svg art\poker-room.png) do (
 )
 if not defined AI_ALLOW_PRIVATE_ENDPOINTS set "AI_ALLOW_PRIVATE_ENDPOINTS=true"
 if "%AI_ALLOW_PRIVATE_ENDPOINTS%"=="true" echo Local mode allows private API addresses. Do not expose this server publicly.
+echo click http://127.0.0.1:3000/ to start.
 cargo run --locked --release -p poker-server
 exit /b %errorlevel%
 
