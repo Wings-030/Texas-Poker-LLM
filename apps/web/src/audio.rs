@@ -46,8 +46,4 @@ impl TableEffects for Web {
             }
         })
     }
-    fn play(&self, _: Vec<Presentation>, generation: u64) -> session::Task<u64> {
-        Box::pin(async move { generation })
-    }
-    fn cancel(&self) {}
 }
