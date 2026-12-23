@@ -6,3 +6,7 @@ mod save;
 mod stats;
 pub use save::*;
 pub use stats::*;
+mod game;
+mod platform;
+pub use game::*;
+pub use platform::*;
