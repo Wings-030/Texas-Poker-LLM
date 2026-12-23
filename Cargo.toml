@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/poker-core",
     "crates/poker-ai",
+    "crates/poker-protocol",
     "crates/poker-ui",
     "apps/web",
 ]
