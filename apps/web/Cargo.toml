@@ -19,8 +19,12 @@ web-sys = { workspace = true, features = [
     "OscillatorNode",
     "OscillatorType",
     "Window","Document","Element",
+    "Storage", "Crypto", "HtmlAnchorElement", "Blob", "Url", "RequestInit", "RequestRedirect", "Request", "Headers", "Response", "ReadableStream", "ReadableStreamDefaultReader", "MediaQueryList", "EventTarget",
 ] }
 poker-session = {path="../../crates/poker-session"}
 poker-protocol = {path="../../crates/poker-protocol"}
 serde_json="1"
 js-sys="0.3"
+rexie = "0.6"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
