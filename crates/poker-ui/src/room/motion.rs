@@ -5,15 +5,18 @@ type Bets = BTreeSet<String>;
 #[derive(Clone, Copy)]
 pub(super) struct Motion {
     anchors: Signal<HashMap<Key, Rc<MountedData>>>,
+    pub(super) visible: Signal<usize>,
     items: Signal<Vec<FlyingItem>>,
 }
 struct FlyingItem {
     style: String,
     image: Option<String>,
+    flip: bool,
 }
 pub(super) fn use_motion() -> Motion {
     Motion {
         anchors: use_signal(HashMap::new),
+        visible: use_signal(|| 5),
         items: use_signal(Vec::new),
     }
 }
@@ -22,6 +25,7 @@ impl Motion {
         self.anchors.write().insert(key, e.data());
     }
     pub(super) fn clear(mut self) {
+        self.visible.set(5);
         self.items.write().clear()
     }
 }
@@ -133,6 +137,16 @@ pub(super) fn present(mut app: Room, events: Vec<Presentation>, gen: u64, bets: 
         app.send(Command::AnimationDone(gen));
         return;
     }
+    let flips = batches.iter().filter(|(cue, _)| *cue == Cue::Flip).count();
+    let mut shown = app
+        .session
+        .peek()
+        .game()
+        .unwrap()
+        .community()
+        .len()
+        .saturating_sub(flips);
+    app.motion.visible.set(shown);
     spawn_forever(async move {
         io.wait(32).await;
         let active = || {
@@ -171,7 +185,10 @@ pub(super) fn present(mut app: Room, events: Vec<Presentation>, gen: u64, bets: 
                 .enumerate()
                 .filter_map(|(i, (a, b, image))| {
                     let from = layout.point(&a)?;
-                    let to = layout.point(&b)?;
+                    let mut to = layout.point(&b)?;
+                    if cue == Cue::Flip {
+                        to = layout.point(&Key::Slot(shown)).unwrap_or(to);
+                    }
                     let delay_ms = (i as f64 * 42. * scale) as u32;
                     end = duration_ms + delay_ms;
                     let style = FlyingChip {
@@ -185,7 +202,11 @@ pub(super) fn present(mut app: Room, events: Vec<Presentation>, gen: u64, bets: 
                         end_rotation_deg: 6.,
                     }
                     .inline_style();
-                    Some(FlyingItem { style, image })
+                    Some(FlyingItem {
+                        style,
+                        image,
+                        flip: cue == Cue::Flip,
+                    })
                 })
                 .collect();
             app.motion.items.set(items);
@@ -193,10 +214,15 @@ pub(super) fn present(mut app: Room, events: Vec<Presentation>, gen: u64, bets: 
             if !active() {
                 return;
             }
-            app.motion.clear();
+            if cue == Cue::Flip {
+                shown += 1;
+                app.motion.visible.set(shown);
+            }
+            app.motion.items.write().clear();
             io.wait(18).await;
         }
         if active() {
+            app.motion.clear();
             app.send(Command::AnimationDone(gen))
         }
     });
@@ -207,23 +233,35 @@ pub(super) fn Layer() -> Element {
     let mut measured = use_signal(|| false);
     let items = app.motion.items.read();
     rsx! {
-    style { {include_str!("motion.css")} }
-    div {class:"table-animation-layer",onmounted:move|e|app.motion.mount(Key::AnimationLayer,e),
-    onresize:move |_|{
-    if measured(){
-    app.motion.clear();
-    let gen=app.session.peek().generation();
-    app.send(Command::AnimationDone(gen));
-    }
-    measured.set(true)
-    },
-    for item in items.iter(){
-    div{class:"flight-origin",style:"{item.style}",
-    if let Some(src)=&item.image{img{class:"flight-card",src:"{src}"}}
-    else{div{class:"flying-chip-stack",for n in 0..3{i{style:"--chip-index:{n}"}}}}
-    }
-    }
-    }
+        style { {include_str!("motion.css")} }
+        div {
+            class: "table-animation-layer",
+            onmounted: move |e| app.motion.mount(Key::AnimationLayer, e),
+            onresize: move |_| {
+                if measured() {
+                    app.motion.clear();
+                    let gen = app.session.peek().generation();
+                    app.send(Command::AnimationDone(gen));
+                }
+                measured.set(true)
+            },
+            for item in items.iter() {
+                div { class: "flight-origin", style: "{item.style}",
+                    if let Some(src) = &item.image {
+                        img {
+                            class: if item.flip { "flight-card reveal" } else { "flight-card" },
+                            src: "{src}",
+                        }
+                    } else {
+                        div { class: "flying-chip-stack",
+                            for n in 0..3 {
+                                i { style: "--chip-index:{n}" }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 #[test]

@@ -10,3 +10,8 @@
  100% { transform:translate(var(--to-x),var(--to-y)) rotate(var(--end-rot));opacity:0 }
 }
 @media(prefers-reduced-motion:reduce){.flight-origin{display:none}}
+.flight-card.reveal { animation:reveal-face var(--duration) ease-out both; }
+@keyframes reveal-face {
+ from { transform:translate(-50%,-50%) perspective(300px) rotateY(90deg); }
+ to { transform:translate(-50%,-50%) perspective(300px) rotateY(0); }
+}

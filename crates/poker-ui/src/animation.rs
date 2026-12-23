@@ -11,6 +11,7 @@ pub enum AnchorKey {
     Pot,
     Deck,
     Board,
+    Slot(usize),
     Seat(String),
     ChipCount(String),
     SeatBet(String),
