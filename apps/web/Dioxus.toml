@@ -1,0 +1,6 @@
+[application]
+name = "poker-web"
+public_dir = "../../public"
+
+[web.app]
+title = "Texas Hold’em LLM"

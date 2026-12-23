@@ -1,0 +1,270 @@
+use super::*;
+fn defaults(mode: GameMode) -> TableConfig {
+    let quick = mode == GameMode::Quick;
+    TableConfig {
+        rules: GameConfig {
+            mode,
+            speed: GameSpeed::Normal,
+            small_blind: if quick { 25 } else { 50 },
+            big_blind: if quick { 50 } else { 100 },
+            hands_per_level: 5,
+        },
+        player_count: 6,
+        ai_player_ids: characters()
+            .unwrap()
+            .into_iter()
+            .take(5)
+            .map(|c| c.id)
+            .collect(),
+        starting_chips: if quick { 5000 } else { 10000 },
+        ai_difficulty: "normal".into(),
+    }
+}
+#[component]
+pub fn Home() -> Element {
+    let app = room();
+    let en = app.en();
+    let t = move |s: &'static str| tr(en, s);
+    let mut cfg = use_signal(|| defaults(GameMode::Quick));
+    let c = cfg();
+    let quick = c.rules.mode == GameMode::Quick;
+    let count = c.ai_player_ids.len();
+    let valid = count > 0
+        && c.starting_chips >= 200
+        && c.rules.small_blind > 0
+        && c.rules.big_blind > c.rules.small_blind
+        && (2..=20).contains(&c.rules.hands_per_level);
+    let resume = app
+        .session
+        .read()
+        .game()
+        .is_some_and(|g| g.phase() != Phase::Finished);
+    let heading = t(if quick {
+        "建立快速牌桌"
+    } else {
+        "建立单桌锦标赛"
+    });
+    let badge = t(if quick { "现金模式" } else { "淘汰赛" });
+    let seats = t("{count} 人牌桌").replace("{count}", &(count + 1).to_string());
+    rsx! {
+        main { class: "home-page",
+            section { class: "hero-section",
+                img { class: "hero-art", src: "/art/poker-room.png", alt: "" }
+                div { class: "hero-copy",
+                    span { class: "eyebrow",
+                        i {}
+                        " THE PRIVATE TABLE"
+                    }
+                    h1 {
+                        "{t(\"好牌，\")}"
+                        br {}
+                        em { "{t(\"更好的判断。\")}" }
+                    }
+                    p {
+                        "{t(\"落座，读懂对手。在每一次下注之间，找到自己的节奏。\")}"
+                    }
+                    div { class: "hero-features",
+                        span { "♠ {t(\"无限注德州扑克\")}" }
+                        span { "{t(\"个性 AI 对手\")}" }
+                        span { "{t(\"逐手复盘\")}" }
+                    }
+                    if resume {
+                        button {
+                            class: "resume-button",
+                            onclick: move |_| app.open(Page::Game),
+                            span { "{t(\"继续上次牌局\")}" }
+                            i { class: "resume-arrow", "↗" }
+                        }
+                    }
+                }
+                div { class: "hero-caption",
+                    span { "01 / THE CARD ROOM" }
+                    span { "PLAY YOUR OWN HAND." }
+                }
+            }
+            section { class: "game-setup",
+                aside { class: "setup-sidebar",
+                    div { class: "setup-intro",
+                        span { class: "eyebrow", "TAKE YOUR SEAT" }
+                        h2 { "{t(\"今晚，打哪一局？\")}" }
+                        p { "{t(\"选好模式，邀请对手，余下的交给牌桌。\")}" }
+                    }
+                    div { class: "mode-tabs",
+                        for (m, icon, label, desc) in [
+                            (GameMode::Quick, "♠", "快速游戏", "固定盲注，输光即结束"),
+                            (GameMode::Tournament, "♜", "锦标赛", "盲注升级，决出最后冠军"),
+                        ]
+                        {
+                            button {
+                                class: if m == c.rules.mode { "selected" } else { "" },
+                                onclick: move |_| cfg.set(defaults(m)),
+                                i { "{icon}" }
+                                span { "{t(label)}" }
+                                small { "{t(desc)}" }
+                                b { "↗" }
+                            }
+                        }
+                    }
+                    div { class: "room-note",
+                        span { "♧" }
+                        p { "{t(\"不急于每一手，专注每一步。\")}" }
+                        small { "{t(\"自动存档 · 随时回来\")}" }
+                    }
+                }
+                div { class: "setup-card",
+                    div { class: "section-heading",
+                        div {
+                            span { class: "eyebrow", "{t(\"牌桌配置\")}" }
+                            h2 { "{heading}" }
+                        }
+                        span { class: "mode-badge", "{badge}" }
+                    }
+                    div { class: "form-grid",
+                        for (i, label, n) in [
+                            (0, "初始筹码", c.starting_chips),
+                            (1, "小盲注", c.rules.small_blind),
+                            (2, "大盲注", c.rules.big_blind),
+                            (3, "每级持续手数", c.rules.hands_per_level as u64),
+                        ]
+                        {
+                            if i != 3 || !quick {
+                                label {
+                                    span { "{t(label)}" }
+                                    input {
+                                        r#type: "number",
+                                        min: "1",
+                                        value: "{n}",
+                                        disabled: !quick && (i == 1 || i == 2),
+                                        oninput: move |e| {
+                                            let n = e.value().parse().unwrap_or(0);
+                                            let mut x = cfg.write();
+                                            match i {
+                                                0 => x.starting_chips = n,
+                                                1 => x.rules.small_blind = n,
+                                                2 => x.rules.big_blind = n,
+                                                _ => x.rules.hands_per_level = u32::try_from(n).unwrap_or(0),
+                                            }
+                                        },
+                                    }
+                                }
+                            }
+                        }
+                        label {
+                            span { "{t(\"电脑难度\")}" }
+                            select { onchange: move |e| cfg.write().ai_difficulty = e.value(),
+                                for (v, l) in [("easy", "简单"), ("normal", "普通"), ("hard", "困难")] {
+                                    option {
+                                        value: v,
+                                        selected: c.ai_difficulty == v,
+                                        "{t(l)}"
+                                    }
+                                }
+                            }
+                        }
+                        label {
+                            span { "{t(\"游戏速度\")}" }
+                            select {
+                                onchange: move |e| {
+                                    cfg.write().rules.speed = match e.value().as_str() {
+                                        "fast" => GameSpeed::Fast,
+                                        "instant" => GameSpeed::Instant,
+                                        _ => GameSpeed::Normal,
+                                    };
+                                },
+                                for (v, l, speed) in [
+                                    ("normal", "正常", GameSpeed::Normal),
+                                    ("fast", "快速", GameSpeed::Fast),
+                                    ("instant", "即时", GameSpeed::Instant),
+                                ]
+                                {
+                                    option {
+                                        value: v,
+                                        selected: c.rules.speed == speed,
+                                        "{t(l)}"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    section { class: "ai-player-picker",
+                        div { class: "picker-heading",
+                            div {
+                                h3 { "{t(\"选择电脑玩家\")}" }
+                                small { "{t(\"每局可选择 1 至 8 位电脑玩家\")}" }
+                            }
+                            strong { "{count} / 8" }
+                        }
+                        div { class: "ai-player-grid",
+                            for bot in characters().unwrap() {
+                                {
+                                    let selected = c.ai_player_ids.contains(&bot.id);
+                                    let name = tr(en, &bot.name).to_owned();
+                                    rsx! {
+                                        button {
+                                            key: "{bot.id}",
+                                            class: if selected { "selected" } else { "" },
+                                            aria_pressed: "{selected}",
+                                            onclick: move |_| {
+                                                let mut x = cfg.write();
+                                                if selected {
+                                                    x.ai_player_ids.retain(|k| k != &bot.id)
+                                                } else {
+                                                    x.ai_player_ids.push(bot.id.clone())
+                                                }
+                                                x.player_count = x.ai_player_ids.len() + 1;
+                                            },
+                                            {avatar(&bot.code, "ai-avatar")}
+                                            strong { "{name}" }
+                                            small {
+                                                if selected {
+                                                    "{t(\"已入座\")}"
+                                                } else {
+                                                    "{t(\"点击选择\")}"
+                                                }
+                                            }
+                                            span { class: "selection-mark",
+                                                if selected {
+                                                    "✓"
+                                                } else {
+                                                    "+"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    details { class: "home-character-ai",
+                        summary { "{t(\"角色 AI\")}" }
+                        {settings::roles(false)}
+                    }
+                    if !valid {
+                        p { class: "picker-error",
+                            if en {
+                                "Select opponents and check stacks and blinds."
+                            } else {
+                                "请检查对手、筹码和盲注设置。"
+                            }
+                        }
+                    }
+                    div { class: "setup-launch",
+                        div {
+                            strong { "{seats}" }
+                            small {
+                                "{t(\"初始筹码\")} {c.starting_chips} · {t(\"盲注\")} {c.rules.small_blind}/{c.rules.big_blind}"
+                            }
+                        }
+                        button {
+                            class: "primary start-game",
+                            disabled: !valid,
+                            onclick: move |_| app.start(cfg()),
+                            "{t(\"坐下并开始\")} "
+                            span { "↗" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

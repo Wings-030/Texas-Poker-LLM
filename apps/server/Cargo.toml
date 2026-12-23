@@ -1,0 +1,23 @@
+[package]
+name = "poker-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+poker-protocol = {path="../../crates/poker-protocol"}
+poker-llm = {path="../../crates/poker-llm"}
+axum="0.8"
+tokio={version="1",features=["full"]}
+tower-http={version="0.6",features=["fs"]}
+sha2="0.10"
+uuid={version="1",features=["v4"]}
+serde_json="1"
+chrono="0.4"
+async-stream="0.3"
+
+[dev-dependencies]
+poker-mock-provider = {path="../../crates/poker-mock-provider"}
+poker-core = {path="../../crates/poker-core"}
+reqwest = {version="0.12",default-features=false,features=["json","stream"]}

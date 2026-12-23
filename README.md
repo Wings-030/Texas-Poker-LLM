@@ -28,33 +28,16 @@ An emerald felt table, champagne-gold accents, custom card backs, and eight illu
 - **Automatic saves:** retain the active game and up to 300 hands in the browser, with JSON import and export.
 - **Chinese and English:** switch languages in the header, with responsive layouts, animations, sound effects, and optional beginner assistance.
 
-## Run Locally
+## Run locally
 
-Install **Node.js 22.12 or later** with npm, then download or clone this repository.
+Install Rust via [rustup](https://rustup.rs/). Run these commands from the repository root. The toolchain file pins Rust 1.100.1 and the WASM target. The first build downloads dependencies and Dioxus tools.
 
-### Windows
-
-Double-click `start.bat`. It installs missing dependencies, builds the project, starts the backend, and opens [localhost:3000](http://127.0.0.1:3000/). Keep the command window open while playing; press `Ctrl+C` to stop.
-
-If PowerShell blocks `npm.ps1`, use `npm.cmd` for the commands below or use the launcher.
-
-### macOS / Linux
-
-```bash
-chmod +x start.sh
-./start.sh
+```sh
+rustup show
+cargo install dioxus-cli --version 0.7.10 --locked
 ```
 
-Then open [localhost:3000](http://127.0.0.1:3000/).
-
-### Manual Start
-
-```bash
-npm install
-npm start
-```
-
-`npm start` builds the frontend and starts Express, which serves the game at [localhost:3000](http://127.0.0.1:3000/).
+Run `./start.sh` on Linux or macOS, or `start.bat` on Windows. The script builds Dioxus Web and starts Axum. Open http://127.0.0.1:3000/ and stop the server with Ctrl+C. No Node.js installation is needed.
 
 ## Connect an LLM
 
@@ -70,72 +53,26 @@ The backend supports the OpenAI Chat Completions protocol. Supply a compatible p
 
 Model actions are checked against the rules engine. Missing configuration, failed requests, or invalid responses lead to a legal fallback action; malformed responses may also be retried or repaired. LLM quality and speed depend on the provider. API calls, including connection tests, use your provider account and may incur charges.
 
-## Saves and API Keys
+## Saves and recovery
 
-- **Game data:** settings, statistics, hand history, and the active game are stored in browser IndexedDB. Existing `localStorage` saves migrate automatically after a successful write. Save failures show persistent retry and JSON export controls. JSON exports contain game data, not your API key or API access credential.
-- **Visitor configuration:** the browser keeps a random access credential. The backend uses it to isolate API configuration, logs, and request cancellation. Tabs on the same site in the same browser share this configuration; another browser or site origin has separate storage.
-- **Key storage:** provider requests go through this site’s backend. API keys are stored on that server and are accessible to its administrator. When self-hosting, that means your own server. The full saved key is not returned to the page. Missing configuration never uses the site owner’s key.
-- **Deleting a key:** use **AI API Settings → Clear Configuration** before clearing browser site data. Clearing browser data alone removes your access credential but does not delete the server’s configuration file.
+IndexedDB stores the game, preferences, statistics and latest 300 hands per browser origin. Keep the same scheme, host and port across upgrades. Legacy localStorage saves migrate only when the database has no record. Before changing devices or clearing site data, export v1 JSON from Statistics. Import it on the new device to resume. Retry a failed read before clearing anything. If a write fails, retry or export the current game before closing the tab.
 
-Runtime configurations and logs are excluded from Git. Logs redact common credential fields; see [server/](server/) for implementation and tests.
+Same-origin tabs share a random visitor credential in localStorage. Provider settings and API keys live in server memory and must be reentered after a restart. Save exports omit both the visitor credential and API keys. Per-visitor logs remain on the server and detailed logs may include game content. Restrict filesystem access.
 
-## Development
+## Development and deployment
 
-Built with **React, TypeScript, Vite, Express, and Vitest**. After `npm install`, run the backend and frontend in separate terminals:
+`apps/web` hosts the WASM browser adapters. `apps/server` serves HTTP and SSE. The engine, AI, protocol, session, UI and provider crates live in `crates/`. Check native and browser targets separately, then build the release.
 
-```bash
-# Terminal 1
-npm run server
-
-# Terminal 2
-npm run dev
+```sh
+cargo test --locked --workspace --exclude poker-web
+cargo check --locked -p poker-web --target wasm32-unknown-unknown
+dx build --package poker-web --platform web --release --locked
+cargo build --locked --release -p poker-server
 ```
 
-Open [localhost:5173](http://127.0.0.1:5173/). Vite proxies `/api` requests to the backend on port 3000.
+When starting the binary directly, set `POKER_DIST` to `target/dx/poker-web/release/web/public` (default directory `dist`). The server binds to 127.0.0.1. `PORT` defaults to 3000 and `AI_LOG_DIR` to `logs`. `DEBUG_AI=true` enables the health endpoint’s debug flag. Deploy behind an HTTPS reverse proxy with buffering disabled for SSE.
 
-| Command | Purpose |
-| --- | --- |
-| `npm start` | Build and serve the application |
-| `npm run dev` | Start the Vite development server |
-| `npm run server` | Start the Express backend |
-| `npm run build` | Check TypeScript and create the production build |
-| `npm test` | Run the Vitest test suite |
-| `npm run test:watch` | Run tests in watch mode |
-| `npm run mock-provider` | Start a local mock LLM provider |
-
-### Test Without API Credits
-
-Start the local backend with `AI_ALLOW_PRIVATE_ENDPOINTS=true` to permit the mock provider (PowerShell: `$env:AI_ALLOW_PRIVATE_ENDPOINTS="true"; npm.cmd run server`; macOS/Linux: `AI_ALLOW_PRIVATE_ENDPOINTS=true npm run server`). Run `npm run mock-provider` in another terminal, then configure:
-
-```text
-API Base URL: http://127.0.0.1:3999/v1
-API Key: mock-key
-Model: mock-normal
-```
-
-The mock also covers streaming, authentication errors, rate limits, timeouts, disconnects, malformed responses, and illegal actions. Model names are listed in [server/mockProvider.js](server/mockProvider.js). Use this with a locally running backend.
-
-### Project Structure
-
-```text
-public/art/       Lobby artwork
-public/cards/     Card faces and custom card back
-src/components/   Table, controls, settings, and shared UI
-src/engine/       Deck, betting, hands, pots, odds, and tournaments
-src/pages/        Lobby, game, statistics, and replay
-src/storage/      Browser saves, import/export, and statistics
-server/           Express API, model requests, logging, and tests
-shared/           Character definitions shared by client and server
-docs/             Art direction and screenshots
-```
-
-### Self-Hosting
-
-Run `npm install` and `npm start`. Express serves `dist/` and the API on `127.0.0.1:3000`; `PORT` can change the port. For public access, place an HTTPS reverse proxy in front of it and preserve streaming responses for the AI endpoints. Full LLM functionality requires the backend, so static-only hosting is insufficient.
-
-Visitor configuration lives in process memory only, so API keys are never written to disk and are cleared whenever the backend restarts. Request logs go to `logs/visitors/`; use `AI_LOG_DIR` to override the log root. Existing legacy `config/api-config.json` files are not used for visitor requests; configure the API through the page.
-
-Provider requests accept public IP addresses only by default, including validation of DNS results when opening a connection. Redirects are rejected; enter the provider's final API URL. For a trusted local deployment using a local model or mock server, set `AI_ALLOW_PRIVATE_ENDPOINTS=true` before starting the backend. This setting permits private destinations for all visitors of that backend, so leave it unset on publicly accessible deployments.
+For trusted local testing, run `cargo run --locked -p poker-mock-provider` and start `AI_ALLOW_PRIVATE_ENDPOINTS=true ./start.sh` in another terminal. Enter `http://127.0.0.1:3999/v1`, a dummy key and model `mock-stream`. Enable streaming. Keep private endpoints disabled on public servers because the switch grants all visitors access to internal destinations.
 
 ## License and Artwork
 

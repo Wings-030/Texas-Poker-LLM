@@ -30,31 +30,14 @@
 
 ## 本地运行
 
-安装 **Node.js 22.12 或更高版本**及 npm，然后下载或克隆本仓库。
+通过 [rustup](https://rustup.rs/) 安装 Rust，在仓库根目录运行以下命令。仓库锁定 Rust 1.100.1 和 WASM 目标。首次构建需要联网下载依赖和 Dioxus 工具。
 
-### Windows
-
-双击 `start.bat`。脚本会安装缺失的依赖、构建项目、启动后端，并打开 [localhost:3000](http://127.0.0.1:3000/)。游玩时保持命令行窗口开启，按 `Ctrl+C` 停止服务。
-
-若 PowerShell 阻止运行 `npm.ps1`，可将下方命令中的 `npm` 换成 `npm.cmd`，或直接使用启动脚本。
-
-### macOS / Linux
-
-```bash
-chmod +x start.sh
-./start.sh
+```sh
+rustup show
+cargo install dioxus-cli --version 0.7.10 --locked
 ```
 
-随后打开 [localhost:3000](http://127.0.0.1:3000/)。
-
-### 手动启动
-
-```bash
-npm install
-npm start
-```
-
-`npm start` 会构建前端并启动 Express，通过 [localhost:3000](http://127.0.0.1:3000/) 提供游戏页面。
+Linux 和 macOS 运行 `./start.sh`，Windows 运行 `start.bat`。脚本构建 Dioxus Web 并启动 Axum。用浏览器访问 http://127.0.0.1:3000/ ，按 Ctrl+C 停止。无需 Node.js。
 
 ## 接入大模型
 
@@ -70,72 +53,26 @@ npm start
 
 模型动作仍需经过规则引擎校验。未配置 API、请求失败或响应不合法时，会回退到合法动作；格式异常的响应也可能经过重试或修复。模型表现和速度取决于服务商。API 调用（包括测试连接）使用你填写的服务商账户，可能产生费用。
 
-## 存档与 API Key
+## 存档与恢复
 
-- **牌局数据**：设置、统计、历史和当前牌局保存在浏览器 IndexedDB 中。旧版 `localStorage` 存档会在成功写入后自动迁移。保存失败时，页面会持续显示重试与 JSON 导出入口。JSON 导出包含游戏数据，不包含 API Key 或 API 访问凭据。
-- **访客配置**：浏览器保存随机访问凭据，后端据此隔离 API 配置、日志与请求取消权限。同一浏览器中，同一站点的标签页共用配置；其他浏览器或站点来源使用独立存储。
-- **密钥存储**：服务商请求由本站后端转发，API Key 保存在运行该后端的服务器上，服务器管理员具有文件访问权限。自行部署时，密钥保存在自己的服务器。已保存的完整密钥不会返回页面，未配置时也不会使用站长的 Key。
-- **删除密钥**：请先在“AI API 设置”中点击“清除配置”，再清理浏览器站点数据。仅清理浏览器数据会删除访问凭据，但不会删除服务器上的配置文件。
+牌局、设置、统计和最近 300 手记录保存在浏览器同源 IndexedDB。升级时保持协议、主机名和端口一致。首次读取仅在数据库无记录时迁移旧 localStorage。切换设备或清除站点数据前，请在「统计」导出 JSON v1，并在新设备导入后继续牌局。读取失败时请先重试，避免清除数据。写入失败时可重试或先导出当前进度。
 
-运行时配置与日志已排除在 Git 跟踪之外，日志会对常见凭据字段脱敏。相关实现和测试见 [server/](server/)。
+浏览器在 localStorage 保存随机访客凭据，同源标签页共用。模型配置与 API Key 仅驻留服务进程内存，重启后需要重新填写。导出文件不含该凭据或密钥。访问日志按访客保存在服务器，详细日志可能含对局内容。请限制日志目录权限。
 
-## 本地开发
+## 开发与部署
 
-项目使用 **React、TypeScript、Vite、Express 和 Vitest**。执行 `npm install` 后，在两个终端分别启动后端和前端：
+`apps/web` 负责 WASM 浏览器适配，`apps/server` 提供 HTTP 和 SSE。规则、AI、协议、会话、界面与模型服务位于 `crates/`。以下命令分别验证原生和浏览器目标，再构建发布包。
 
-```bash
-# Terminal 1
-npm run server
-
-# Terminal 2
-npm run dev
+```sh
+cargo test --locked --workspace --exclude poker-web
+cargo check --locked -p poker-web --target wasm32-unknown-unknown
+dx build --package poker-web --platform web --release --locked
+cargo build --locked --release -p poker-server
 ```
 
-打开 [localhost:5173](http://127.0.0.1:5173/)。Vite 会将 `/api` 请求代理到 3000 端口的后端。
+直接运行服务二进制时，将 `POKER_DIST` 指向 `target/dx/poker-web/release/web/public`（服务默认读取 `dist`）。服务监听 127.0.0.1，`PORT` 默认为 3000，`AI_LOG_DIR` 默认为 `logs`，`DEBUG_AI=true` 设置健康接口的调试标记。公网部署请使用 HTTPS 反向代理，关闭 SSE 响应缓冲。
 
-| 命令 | 用途 |
-| --- | --- |
-| `npm start` | 构建并启动应用 |
-| `npm run dev` | 启动 Vite 开发服务器 |
-| `npm run server` | 启动 Express 后端 |
-| `npm run build` | 执行 TypeScript 检查并构建生产版本 |
-| `npm test` | 运行 Vitest 测试 |
-| `npm run test:watch` | 以监听模式运行测试 |
-| `npm run mock-provider` | 启动本地模拟 LLM 服务 |
-
-### 无需 API 额度的测试
-
-启动本地后端时设置 `AI_ALLOW_PRIVATE_ENDPOINTS=true`，允许访问模拟服务。PowerShell 使用 `$env:AI_ALLOW_PRIVATE_ENDPOINTS="true"; npm.cmd run server`；macOS/Linux 使用 `AI_ALLOW_PRIVATE_ENDPOINTS=true npm run server`。再另开终端运行 `npm run mock-provider`，然后填写：
-
-```text
-API Base URL: http://127.0.0.1:3999/v1
-API Key: mock-key
-Model: mock-normal
-```
-
-模拟服务还提供流式响应、鉴权失败、限流、超时、断流、格式错误和非法动作等场景。模型名称见 [server/mockProvider.js](server/mockProvider.js)。请搭配本地后端使用。
-
-### 项目结构
-
-```text
-public/art/       大厅主视觉
-public/cards/     牌面与定制卡背
-src/components/   牌桌、操作区、设置与公共组件
-src/engine/       发牌、下注、牌型、奖池、赔率与锦标赛
-src/pages/        大厅、对局、统计与复盘
-src/storage/      浏览器存档、导入导出与统计
-server/           Express API、模型请求、日志与测试
-shared/           前后端共享的角色定义
-docs/             美术说明与界面截图
-```
-
-### 自行部署
-
-执行 `npm install` 和 `npm start`。Express 在 `127.0.0.1:3000` 提供 `dist/` 静态文件与 API，可通过 `PORT` 修改端口。公网访问需在前方配置 HTTPS 反向代理，并保留 AI 接口的流式响应。完整的大模型功能依赖后端，不能仅使用纯静态托管。
-
-访客配置只保存在进程内存中，API Key 不会写入磁盘，后端重启后即清空。请求日志保存在 `logs/visitors/`，可通过 `AI_LOG_DIR` 修改日志根目录。旧版 `config/api-config.json` 不用于访客请求，请在页面中重新配置 API。
-
-模型请求默认只允许公网 IP，并在建立连接时检查域名实际解析结果。重定向会被拒绝，请直接填写服务商最终的 API 地址。需要连接本地模型或模拟服务时，可在可信的本地部署中设置 `AI_ALLOW_PRIVATE_ENDPOINTS=true` 后启动后端。此开关会对该后端的所有访客放行内网目标，因此公网部署请保持默认关闭。
+仅在可信本地测试中运行 `cargo run --locked -p poker-mock-provider`，另开终端执行 `AI_ALLOW_PRIVATE_ENDPOINTS=true ./start.sh`。填入 `http://127.0.0.1:3999/v1`、虚构密钥与 `mock-stream` 模型，开启流式响应。该开关允许所有访客访问内网目标，公网部署请保持关闭。
 
 ## 开源协议与美术
 

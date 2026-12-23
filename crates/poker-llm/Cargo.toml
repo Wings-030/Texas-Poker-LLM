@@ -1,0 +1,20 @@
+[package]
+name = "poker-llm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+poker-core = { path = "../poker-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+poker-protocol = { path = "../poker-protocol" }
+tokio = {version="1",features=["macros","rt-multi-thread","net","time","fs","sync"]}
+tokio-util = "0.7"
+reqwest = { version="0.12",default-features=false,features=["rustls-tls","json","stream"] }
+chrono = {version="0.4",default-features=false,features=["clock"]}
+regex = "1"
+uuid = {version="1",features=["v4"]}
+[dev-dependencies]
+poker-mock-provider = { path = "../poker-mock-provider" }

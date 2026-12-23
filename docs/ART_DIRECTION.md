@@ -4,12 +4,12 @@
 
 - `public/art/poker-room.png`：内置 imagegen 生成，1536 × 1024；本地加载，无外部图片依赖。
 - `public/cards/Back-Club.svg`：项目内编写的几何黑桃卡背；发牌动画和静态牌面共用同一个资源映射。
-- `src/components/PlayerSeat/PlayerAvatar.tsx`：对应肥皂、茶杯等八名角色的 SVG 图标，大厅、牌桌、角色设置共用。
+- `crates/poker-ui/src/avatar.rs`：对应肥皂、茶杯等八名角色的 SVG 图标，大厅、牌桌、角色设置共用。
 - 原有 52 张正面牌资源继续使用。
 
-大厅的角色 AI 配置改为默认折叠；开局区显示人数、筹码与盲注。牌桌按 2–9 人安排座位，窄屏采用纵向桌面；动画与下注规则沿用原有实现。快捷下注在非玩家行动时禁用。
+大厅的角色 AI 配置改为默认折叠；开局区显示人数、筹码与盲注。牌桌按 2–9 人安排座位，窄屏采用纵向桌面；动画由 Dioxus 和 CSS 执行，下注规则由 poker-core 校验。快捷下注在非玩家行动时禁用。
 
-## 验证
+## 旧版美术验收记录
 
 - `npm run build`：TypeScript 检查与生产构建通过。
 - `npm test`：19 个测试文件、71 项测试通过。
