@@ -50,3 +50,7 @@ cargo check --locked -p poker-web --target wasm32-unknown-unknown
 
 - `feat(ui): implement full pure-Rust RSX table animation queue and multi-pot awards`
 - `feat(web): implement pure-Rust IndexedDB store, Fetch/SSE gateway, and Web Audio`
+
+## 执行记录
+
+`ded5c23` 通过格式、原生与 WASM Clippy、52 个原生测试和 WASM check。Chromium 实测覆盖双人桌动画与调整窗口、九人桌 JSON 导出/导入、旧 localStorage 迁移、IndexedDB 刷新续玩、模拟服务配置、SSE 决策、手动取消和日志下载/清空。分池顺序由单元测试验证。未人工听测音效。按用户指示自动进入下一阶段。
