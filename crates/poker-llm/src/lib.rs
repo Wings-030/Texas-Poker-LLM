@@ -161,3 +161,6 @@ mod provider;
 pub use provider::*;
 mod stream;
 pub use stream::Completion;
+mod logs;
+pub use logs::*;
+mod service;
