@@ -164,3 +164,64 @@ pub use stream::Completion;
 mod logs;
 pub use logs::*;
 mod service;
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use poker_core::ActionType::*;
+    #[test]
+    fn config_and_coordinator() {
+        let c = Configs::default();
+        let v=c.update("a",json!({"apiKey":"test-secret","customHeaders":{"Authorization":"auth"},"maxRetries":99})).unwrap();
+        assert_eq!(v.settings.max_retries, 5);
+        assert_eq!(v.settings.custom_headers["Authorization"], REDACTED);
+        c.update(
+            "a",
+            json!({"apiKey":"","customHeaders":v.settings.custom_headers}),
+        )
+        .unwrap();
+        assert_eq!(c.read("a").settings.custom_headers["Authorization"], "auth");
+        assert!(c.read("b").api_key.is_none());
+        let co = Coordinator::default();
+        let mut id = Identity {
+            game_id: "game".into(),
+            hand_id: "hand".into(),
+            turn_id: "turn".into(),
+            request_id: "request".into(),
+            character_id: "ai".into(),
+        };
+        let a = co.begin("a", &id).unwrap();
+        let b = co.begin("b", &id).unwrap();
+        id.request_id = "other".into();
+        assert!(co.begin("a", &id).is_err());
+        id.game_id = "other".into();
+        id.request_id = "request".into();
+        assert!(co.begin("a", &id).is_err());
+        assert!(co.cancel("a", "request"));
+        assert!(a.token.is_cancelled() && !b.token.is_cancelled());
+        drop(a);
+        assert!(co.begin("a", &id).is_ok());
+    }
+    #[test]
+    fn validate_actions() {
+        let l = Legal {
+            actions: vec![Call, Fold, Raise],
+            to_call: 50,
+            min_raise_to: Some(100),
+            max_raise_to: 500,
+        };
+        assert_eq!(
+            parse("Decision: {'action':'call','amount':7,} thanks", &l)
+                .unwrap()
+                .amount,
+            0
+        );
+        assert_eq!(
+            parse("```json\n{\"action\":\"raise\",\"amount\":999}\n```", &l)
+                .unwrap()
+                .amount,
+            500
+        );
+        assert!(parse("{\"action\":\"all_in\"}", &l).is_err());
+        assert_eq!(fallback(&l).action, Call);
+    }
+}

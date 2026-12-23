@@ -6,7 +6,7 @@ use std::{
 };
 
 fn public(ip: IpAddr) -> bool {
-    match ip {
+    match ip.to_canonical() {
         IpAddr::V4(ip) => !matches!(
             ip.octets(),
             [0 | 10 | 127 | 224..=255, ..]
@@ -277,6 +277,167 @@ impl Provider {
             .collect();
         names.sort();
         names.dedup();
+        if names.is_empty() {
+            return Err(error("INVALID_RESPONSE", 502));
+        }
         Ok(names)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn address_policy() {
+        for ip in [
+            "127.0.0.1",
+            "10.0.0.1",
+            "172.16.0.1",
+            "192.168.1.1",
+            "169.254.169.254",
+            "0.0.0.0",
+            "100.64.0.1",
+            "::1",
+            "::ffff:127.0.0.1",
+            "fc00::1",
+            "fe80::1",
+            "2002:7f00:1::",
+            "224.0.0.2",
+            "2001:db8::1",
+        ] {
+            assert!(!public(ip.parse().unwrap()), "{ip}")
+        }
+        for ip in [
+            "8.8.8.8",
+            "1.1.1.1",
+            "2606:4700:4700::1111",
+            "::ffff:8.8.8.8",
+        ] {
+            assert!(public(ip.parse().unwrap()))
+        }
+        let mixed = [
+            "8.8.8.8:80".parse().unwrap(),
+            "127.0.0.1:80".parse().unwrap(),
+        ];
+        assert_eq!(
+            validate(&mixed, false).unwrap_err().kind,
+            "BLOCKED_API_ADDRESS"
+        );
+        assert!(validate(&mixed[..1], false).is_ok());
+        assert_eq!(
+            endpoint("https://example.com/api/v1/?x=1", "models")
+                .unwrap()
+                .as_str(),
+            "https://example.com/api/v1/models"
+        );
+    }
+    #[test]
+    fn fragmented_stream() {
+        let mut s = stream::Events::default();
+        let delta="data: {\"choices\":[{\"delta\":{\"content\":\"0\",\"reasoning_content\":\"哈\"}}]}\r\n\r\n";
+        for b in delta.repeat(2).bytes() {
+            s.feed(&[b], &mut |_| {}).unwrap()
+        }
+        assert_eq!(s.result.content, "00");
+        assert_eq!(s.result.reasoning, "哈哈");
+        s.feed(
+            b"data: {\"choices\":[{\"message\":{\"content\":\"001\"}}]}\n\ndata: [DONE]\n\n",
+            &mut |_| {},
+        )
+        .unwrap();
+        assert_eq!(s.result.content, "001");
+        assert!(s.result.done);
+    }
+    #[tokio::test]
+    async fn mock_matrix() {
+        let (addr, task) = poker_mock_provider::spawn().await.unwrap();
+        let mut c = BackendConfigInput::default();
+        c.settings.api_base_url = format!("http://{addr}");
+        c.settings.max_retries = 2;
+        c.settings.retry_delay_ms = 1;
+        assert_eq!(
+            Provider::default().models(&c).await.unwrap_err().kind,
+            "BLOCKED_API_ADDRESS"
+        );
+        let provider = Provider {
+            allow_private: true,
+        };
+        assert!(provider
+            .models(&c)
+            .await
+            .unwrap()
+            .contains(&"mock-stream".into()));
+        let token = CancellationToken::new();
+        for (model, kind, n) in [
+            ("401", "INVALID_API_KEY", 1),
+            ("404", "MODEL_NOT_FOUND", 1),
+            ("429", "RATE_LIMITED", 3),
+            ("500", "PROVIDER_ERROR", 3),
+            ("disconnect", "STREAM_INTERRUPTED", 3),
+            ("garbled", "INVALID_RESPONSE", 1),
+            ("redirect", "INVALID_BASE_URL", 1),
+            ("timeout", "REQUEST_TIMEOUT", 1),
+        ] {
+            c.settings.model = format!("mock-{model}");
+            c.settings.timeout_ms = if model == "timeout" { 50 } else { 2000 };
+            let mut count = 0;
+            let result = provider
+                .send(
+                    &c,
+                    Some(&body(&c.settings, &[], None, &Object::new())),
+                    &token,
+                    |s| {
+                        if matches!(s, "requesting" | "retrying") {
+                            count += 1
+                        }
+                    },
+                )
+                .await;
+            assert_eq!(result.err().unwrap().kind, kind);
+            assert_eq!(count, n);
+        }
+        c.settings.timeout_ms = 2000;
+        for model in ["normal", "markdown", "reasoning", "stream", "no-done"] {
+            c.settings.model = format!("mock-{model}");
+            let result = provider
+                .send(
+                    &c,
+                    Some(&body(
+                        &c.settings,
+                        &[],
+                        Some(model != "normal"),
+                        &Object::new(),
+                    )),
+                    &token,
+                    |_| {},
+                )
+                .await
+                .unwrap();
+            assert!(result.content.contains("\"action\":\"check\""));
+            if model == "reasoning" {
+                assert_eq!(result.reasoning, "Private provider reasoning.")
+            }
+            assert_eq!(result.usage["total_tokens"], 30);
+        }
+        c.settings.model = "mock-429".into();
+        c.settings.retry_delay_ms = 30000;
+        let cancel = token.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            cancel.cancel()
+        });
+        let result = tokio::time::timeout(
+            Duration::from_secs(1),
+            provider.send(
+                &c,
+                Some(&body(&c.settings, &[], None, &Object::new())),
+                &token,
+                |_| {},
+            ),
+        )
+        .await
+        .unwrap();
+        assert_eq!(result.err().unwrap().kind, "REQUEST_CANCELLED");
+        task.abort();
     }
 }
