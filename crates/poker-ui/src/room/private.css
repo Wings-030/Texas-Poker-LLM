@@ -15,73 +15,13 @@
   overflow:hidden;background:#100e0c;
 }
 .club-scene {
-  position:absolute;inset:0;overflow:hidden;pointer-events:none;
-  background:radial-gradient(ellipse 8% 65% at 8% 73%,#d39148a8,transparent),
-    radial-gradient(ellipse 10% 65% at 92% 73%,#d39148a8,transparent),
-    repeating-linear-gradient(90deg,#0002 0 1px,transparent 1px 5px),
-    linear-gradient(90deg,#221712,#50382a,#201611);
+  position:absolute;inset:0;pointer-events:none;
+  background:url("/art/private-room/lobby.webp") 68% center/cover no-repeat;
 }
-.club-lobby .club-scene {left:28%;right:-25%}
-.club-window {
-  position:absolute;inset:0 21% 10%;overflow:hidden;
-  background:linear-gradient(#17243b,#567195 55%,#a79384);box-shadow:0 0 25px #0009;
-}
-.club-window i {
-  position:absolute;bottom:0;filter:blur(3px);opacity:.86;
-  background:repeating-linear-gradient(0deg,#152133 0 8px,transparent 8px 12px),
-    repeating-linear-gradient(90deg,#172133 0 8px,#edb26d 8px 12px,#172133 12px 24px,#a3a7a9 24px 29px);
-}
-.club-window i:nth-child(3n) {opacity:.57;bottom:5%}
-.club-window::after {
-  content:"";position:absolute;inset:0;
-  background:repeating-linear-gradient(90deg,#141412 0 1.4%,transparent 1.4% 33%);
-  box-shadow:inset 0 0 8vw #000a;
-}
-.club-scene::before,.club-scene::after {
-  content:"";position:absolute;top:0;bottom:0;left:13%;width:14%;z-index:1;
-  background:repeating-linear-gradient(90deg,#171514,#3f362f 12%,#2b2623 21%,#171514 27%);
-  box-shadow:0 0 30px #000;
-}
-.club-scene::after {left:auto;right:13%}
-.club-light {
-  position:absolute;z-index:2;width:40%;top:8%;height:clamp(7px,1vh,13px);left:30%;
-  border-radius:9px;background:linear-gradient(#88714d,#382613 60%,#ffd697 80%,#fff);
-  box-shadow:0 5px 24px #ffcb8588;
-}
-.club-light::before {content:"";position:absolute;left:15%;right:15%;bottom:100%;height:100vh;border-inline:2px solid #221b16}
 .club-lobby::before {
   content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
   background:linear-gradient(90deg,#090806 0%,#110f0def 21%,#110d09aa 38%,transparent 65%),linear-gradient(transparent 68%,#070602bd);
 }
-.welcome {position:absolute;inset:0 0 0 40%;z-index:1}
-.welcome .club-actor {position:absolute;bottom:38%;width:min(44vw,55vh);left:50%;transform:translateX(-50%)}
-.welcome-table {
-  position:absolute;top:60%;left:-18%;width:155%;height:34%;border-radius:50%;
-  background:var(--felt);border:1.6vw solid #251e18;
-  box-shadow:0 -3px 1px #997a5a,0 19px 0 #130f0c,0 40px 60px #000,inset 0 0 35px #0009;
-}
-.welcome-table i {position:absolute;top:24%;left:38%;width:8%;height:18%;transform:skew(-26deg);background:#201b17;border:2px solid #bda583;border-radius:5px;box-shadow:1px 3px #140f0d}
-.welcome-table i+i {left:47%}
-.welcome-chair {
-  position:absolute;bottom:-38%;right:-14%;width:70%;height:67%;border-radius:44% 40% 0 0;transform:rotate(-13deg);
-  background:linear-gradient(164deg,#946040,#3b2219 18%,#120b07);border:1vw solid #482c1c;
-  box-shadow:0 -4px 4px #bc895b,0 -16px 65px #100a04cc,inset 0 0 55px #21110a;
-}
-.club-actor {position:relative;aspect-ratio:1/1;--cloth:#282724;--shadow:#080809;--shirt:#f5ead4}
-.jacket {position:absolute;inset:49% 6% 0;border-radius:47% 47% 9% 9%;background:linear-gradient(115deg,var(--cloth),var(--shadow) 48%,var(--cloth));box-shadow:inset 0 2px 3px #ffffff38}
-.jacket i,.jacket b {position:absolute;inset:-4% 19% 0;clip-path:polygon(31% 0,69% 0,98% 22%,84% 26%,92% 33%,50% 99%,8% 33%,16% 26%,2% 22%);background:linear-gradient(95deg,var(--shadow),var(--cloth) 25%,#57524c 48%,var(--shadow) 50%,var(--cloth))}
-.jacket b {inset:-2% 33% 18%;clip-path:polygon(6% 0,94% 0,50% 100%);background:linear-gradient(90deg,#baa995,var(--shirt) 40%,#151312 41% 59%,var(--shirt) 60%,#918372)}
-.sleeve {position:absolute;bottom:0;left:1%;height:43%;width:21%;border-radius:70% 50% 25% 30%;transform:skew(-12deg);background:linear-gradient(110deg,var(--cloth),var(--shadow));box-shadow:inset 1px 1px 3px #ffffff1a}
-.sleeve::after {content:"";position:absolute;width:170%;height:41%;left:10%;bottom:0;border-radius:60% 12% 35% 15%;background:linear-gradient(var(--cloth),var(--shadow));border-right:.4vw solid var(--shirt);box-shadow:inset 0 1px 3px #ffffff26}
-.sleeve::before {content:"";position:absolute;bottom:2%;width:85%;height:31%;left:167%;border-radius:30% 90% 10% 25%;background:linear-gradient(#473f38,#141313)}
-.sleeve.right {left:auto;right:1%;transform:scaleX(-1) skew(-12deg)}
-.portrait {position:absolute;inset:0 0 48%;transform-origin:50% 100%}
-.lamp-neck,.lamp-neck i {position:absolute;left:47%;top:53%;width:5%;height:53%;transform:rotate(33deg);background:linear-gradient(90deg,#8e6a39,#fae5b9,#966635 45%,#422c18);border-radius:8px}
-.lamp-neck i {width:100%;height:117%;left:0;top:-107%;transform-origin:bottom;transform:rotate(-81deg)}
-.lamp-neck:after {content:"";position:absolute;top:-8%;left:-50%;width:200%;aspect-ratio:1;border-radius:50%;background:radial-gradient(at 25% 18%,#ffe9a7,#664117 60%);border:1px solid #d0a871}
-.shade {position:absolute;top:12%;left:29%;width:38%;height:58%;transform:rotate(26deg);border-radius:52% 52% 20% 20% / 90% 90% 16% 16%;background:linear-gradient(100deg,#11231c,#233b2f 45%,#46604a 68%,#233529 72%,#14231c);box-shadow:inset 2px 2px 2px #bcbf965e,0 -1.8vw 0 -1.3vw #927245}
-.shade:after {content:"";position:absolute;bottom:-6%;width:100%;height:30%;border-radius:50%;background:radial-gradient(#fffef0,#ffdda1 80%);border:1px solid #a6804f;box-shadow:0 12px 36px #ffd0855e}
-.club-symbol {position:absolute;width:40%;aspect-ratio:1;bottom:0;left:30%;border-radius:50%}
 .lobby-nav {position:relative;z-index:3;padding:6vh 0;margin-left:7vw;display:flex;flex-direction:column;align-items:flex-start;font-family:var(--serif)}
 .club-brand {font:500 clamp(11px,1.1vw,17px) Georgia;letter-spacing:.24em;display:flex;align-items:center;gap:16px}
 .club-brand span {font-size:2.1em;color:var(--gold)}
@@ -94,8 +34,7 @@
 @media (max-width:720px) {
   .club-lobby {align-items:end;min-height:max(100svh,730px)}
   .club-lobby::before {background:linear-gradient(transparent 20%,#0c0b0acc 43%,#0c0b0a 66%)}
-  .club-lobby .club-scene,.welcome {inset:0 0 auto;height:51%}
-  .welcome .club-actor {width:min(53vw,30vh)}
+  .club-lobby .club-scene {inset:0 0 auto;height:55%;background-position:85% top}
   .lobby-nav {margin:0;width:100%;padding:24px 8%}
   .lobby-nav h1 {margin:14px 0 24px}
   .lobby-nav footer {margin-top:22px}

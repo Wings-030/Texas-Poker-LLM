@@ -95,3 +95,5 @@ Run `cargo run --locked -p poker-mock-provider` in a separate terminal alongside
 Copyright (c) 2026 Texas Hold’em LLM contributors.
 
 Licensed under [GNU AGPL-3.0-only](LICENSE). The [lobby artwork](public/art/poker-room.png) was generated with OpenAI’s image generation tool.
+
+[Private room artwork and credits](public/art/private-room/README.md).

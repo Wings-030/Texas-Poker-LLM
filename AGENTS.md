@@ -14,7 +14,7 @@ Repository-level engineering constraints. Every agent working in this repository
 
 1. **No JS / TS / Node Mixing**:
    - Do not add new `.js`, `.ts`, `.tsx`, or `.jsx` source files, handwritten JS bridge scripts, or new `npm` dependencies.
-   - Reuse existing static assets only (`crates/poker-ui/src/styles.css`, `public/art/`, `public/cards/`, `shared/ai-characters.json`). Web WASM loader glue is generated solely by `dx` / `wasm-bindgen` at build time and must not be hand-edited.
+   - Original private-room artwork is allowed under `public/art/private-room/` with its source and licensing documented in the adjacent README. Otherwise reuse existing static assets only (`crates/poker-ui/src/styles.css`, `public/art/`, `public/cards/`, `shared/ai-characters.json`). Web WASM loader glue is generated solely by `dx` / `wasm-bindgen` at build time and must not be hand-edited.
 2. **Fixed Stack Choices**:
    - **Web UI Client**: Dioxus Web (WASM).
    - **Backend & LLM**: Axum + Tokio + Reqwest + Rustls (`apps/server` + `crates/poker-llm`).

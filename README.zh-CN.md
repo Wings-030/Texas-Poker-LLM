@@ -95,3 +95,5 @@ cargo build --locked --release -p poker-server
 Copyright (c) 2026 Texas Hold’em LLM contributors.
 
 采用 [GNU AGPL-3.0-only](LICENSE)。[大厅背景图](public/art/poker-room.png) 由 OpenAI 图像生成工具制作。
+
+[私人牌室美术与来源](public/art/private-room/README.md)。
