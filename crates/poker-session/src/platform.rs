@@ -24,7 +24,7 @@ pub enum Api {
     ClearLogs,
 }
 pub trait AiGateway {
-    fn request(&self, api: Api) -> Task<ApiResult<Value>>;
+    fn request(&self, api: Api) -> Task<ApiResult<ApiReply>>;
     fn decision(
         &self,
         request: PokerAiRequest,

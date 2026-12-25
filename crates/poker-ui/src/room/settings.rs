@@ -156,6 +156,11 @@ fn Logs() -> Element {
     let app = room();
     let en = app.en();
     let t = move |s: &'static str| tr(en, s);
+    let invalid = if en {
+        "Invalid log response"
+    } else {
+        "日志响应格式错误"
+    };
     let mut rows = use_signal(Vec::<poker_protocol::LogSummary>::new);
     let mut content = use_signal(String::new);
     let mut confirm = use_signal(|| false);
@@ -170,7 +175,11 @@ fn Logs() -> Element {
                 confirm.set(false);
             }
             match app.io().request(Api::Logs).await {
-                Ok(v) => rows.set(serde_json::from_value(v["logs"].clone()).unwrap_or_default()),
+                Ok(ApiReply::Logs(list)) => {
+                    rows.set(list);
+                    content.set(String::new())
+                }
+                Ok(_) => content.set(invalid.into()),
                 Err(e) => content.set(e.message),
             }
         });
@@ -190,7 +199,7 @@ fn Logs() -> Element {
                     }
                 }
             }
-            if rows.read().is_empty() {
+            if rows.read().is_empty() && content.read().is_empty() {
                 p { "{t(\"暂无 AI 请求日志\")}" }
             }
             for r in rows() {
@@ -205,7 +214,8 @@ fn Logs() -> Element {
                                         content
                                             .set(
                                                 match task.await {
-                                                    Ok(v) => v["content"].as_str().unwrap_or_default().to_string(),
+                                                    Ok(ApiReply::Log(text)) => text,
+                                                    Ok(_) => invalid.into(),
                                                     Err(e) => e.message,
                                                 },
                                             )
@@ -232,8 +242,8 @@ fn Logs() -> Element {
         }
     }
 }
-fn form(v: &Value) -> Value {
-    let mut next = v["config"].clone();
+fn form(v: &poker_protocol::PublicConfig) -> Value {
+    let mut next = json!(v);
     next["apiKey"] = json!("");
     for k in ["customHeaders", "customParameters"] {
         next[k] = json!(next[k].to_string())
@@ -256,7 +266,10 @@ fn patch(mut f: Value) -> Option<Value> {
 #[test]
 fn api_form_round_trip() {
     let data = json!({"config":{"customHeaders":{"Authorization":"[REDACTED]"},"customParameters":{"seed":5},"model":"mock"}});
-    let mut f = form(&data);
+    let mut data = data["config"].clone();
+    data["apiKeyConfigured"] = json!(true);
+    data["apiKeyPreview"] = json!("***");
+    let mut f = form(&serde_json::from_value(data).unwrap());
     assert_eq!(
         patch(f.clone()).unwrap()["customHeaders"]["Authorization"],
         "[REDACTED]"
@@ -287,18 +300,27 @@ pub fn SettingsModal() -> Element {
                     4 => Api::ClearConfig,
                     _ => Api::Update(patch(draft()).ok_or_else(|| "Invalid JSON".to_owned())?),
                 };
-                let saved = app.io().request(op).await.map_err(|e| e.message)?;
+                let ApiReply::Config(saved) = app.io().request(op).await.map_err(|e| e.message)?
+                else {
+                    return Err("Invalid configuration response".into());
+                };
                 draft.set(form(&saved));
                 if action == 2 {
                     let v = app.io().request(Api::Models).await.map_err(|e| e.message)?;
-                    models.set(serde_json::from_value(v["models"].clone()).unwrap_or_default());
+                    let ApiReply::Models(list) = v else {
+                        return Err("Invalid model response".into());
+                    };
+                    models.set(list);
                     message.set(
                         t("已获取 {count} 个模型。")
                             .replace("{count}", &models.read().len().to_string()),
                     );
                 } else if action == 3 {
                     let v = app.io().request(Api::Test).await.map_err(|e| e.message)?;
-                    message.set(format!("✓ {} · {}", v["model"], v["logFile"]));
+                    let ApiReply::Test { model, log_file } = v else {
+                        return Err("Invalid test response".into());
+                    };
+                    message.set(format!("✓ {model} · {log_file}"));
                 } else if action == 5 {
                     app.modal.set(false)
                 } else {
@@ -324,14 +346,14 @@ pub fn SettingsModal() -> Element {
     };
     let f = draft();
     rsx! {
-        div { class: "modal-backdrop", onclick: move |_| app.modal.set(false),
+        div { class: "modal-backdrop", onkeydown:move |e|if e.key()==Key::Escape{app.modal.set(false)}, onclick: move |_| app.modal.set(false),
             section {
                 class: "modal settings-modal",
-                role: "dialog",
+                role: "dialog", aria_modal:"true", aria_label:t("偏好设置"),
                 onclick: move |e| e.stop_propagation(),
                 div { class: "modal-header",
                     h2 { "{t(\"偏好设置\")}" }
-                    button { onclick: move |_| app.modal.set(false), "×" }
+                    button {class:"icon-button",aria_label:if en {"Close"}else{"关闭"},onmounted:move|e|async move{let _=e.set_focus(true).await;}, onclick: move |_| app.modal.set(false), "×" }
                 }
                 div { class: "settings-tabs", role: "tablist",
                     for (i, label) in [
@@ -345,7 +367,7 @@ pub fn SettingsModal() -> Element {
                         .enumerate()
                     {
                         button {
-                            role: "tab",
+                            role: "tab",aria_selected:"{i==tab()}",
                             class: if i == tab() { "active" } else { "" },
                             onclick: move |_| {
                                 tab.set(i);

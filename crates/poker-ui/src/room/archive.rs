@@ -10,6 +10,7 @@ pub fn Stats() -> Element {
     let t = move |s: &'static str| tr(en, s);
     let mut filter = use_signal(|| 0usize);
     let mut confirm = use_signal(|| false);
+    let mut pending = use_signal(|| None::<SaveDataV1>);
     let data = app.session.read();
 
     let mut s = Statistics::default();
@@ -74,8 +75,7 @@ pub fn Stats() -> Element {
                                 if let Some(file) = e.files().first() {
                                     if let Ok(text) = file.read_string().await {
                                         if let Ok(d) = app.io().import(&text) {
-                                            app.send(Command::Import(Box::new(d)));
-                                            app.open(Page::Home);
+                                            pending.set(Some(d));
                                             return;
                                         }
                                     }
@@ -102,6 +102,19 @@ pub fn Stats() -> Element {
                             }
                         } else {
                             "{t(\"清空数据\")}"
+                        }
+                    }
+                }
+            }
+            if pending.read().is_some() {
+                private::Confirm {
+                    label: if en {"Replace your current game, history and preferences with this save?"} else {"导入将替换当前牌局、历史和偏好设置，确认继续？"},
+                    oncancel:move |_|pending.set(None),
+                    onaccept:move |_|{
+                        let save=pending.write().take();
+                        if let Some(d)=save {
+                            app.send(Command::Import(Box::new(d)));
+                            app.open(Page::Home);
                         }
                     }
                 }

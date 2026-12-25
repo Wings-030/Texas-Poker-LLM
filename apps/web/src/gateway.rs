@@ -118,35 +118,36 @@ async fn stream(
     }
 }
 impl AiGateway for Web {
-    fn request(&self, api: Api) -> session::Task<ApiResult<Value>> {
+    fn request(&self, api: Api) -> session::Task<ApiResult<ApiReply>> {
         Box::pin(async move {
             let download = matches!(api, Api::Download(_));
             let enc = |s: &str| String::from(js_sys::encode_uri_component(s));
-            let (method, path, body) = match api {
+            let (method, path, body) = match &api {
                 Api::Health => ("GET", "health".into(), Value::Null),
                 Api::Config => ("GET", "config".into(), Value::Null),
                 Api::ClearConfig => ("DELETE", "config".into(), Value::Null),
-                Api::Update(v) => ("POST", "config".into(), v),
+                Api::Update(v) => ("POST", "config".into(), v.clone()),
                 Api::Models => ("GET", "models".into(), Value::Null),
                 Api::Test => ("POST", "test".into(), json!({})),
-                Api::Cancel(id) => ("DELETE", format!("ai/requests/{}", enc(&id)), Value::Null),
+                Api::Cancel(id) => ("DELETE", format!("ai/requests/{}", enc(id)), Value::Null),
                 Api::Stale(id) => ("POST", "ai/stale".into(), json!(id)),
                 Api::Chat(r) => ("POST", "ai/chat".into(), json!(r)),
                 Api::Logs => ("GET", "logs".into(), Value::Null),
                 Api::ClearLogs => ("DELETE", "logs".into(), json!({"confirm":"CLEAR"})),
                 Api::Log(id) | Api::Download(id) => {
-                    ("GET", format!("logs/{}", enc(&id)), Value::Null)
+                    ("GET", format!("logs/{}", enc(id)), Value::Null)
                 }
             };
             let value = json_body(fetch(method, &path, body).await?).await?;
+            let reply = api.decode_reply(value)?;
             if download {
-                storage::download(
-                    value["content"].as_str().ok_or_else(|| failure(()))?.into(),
-                    "poker-log.txt",
-                )
-                .map_err(failure)?
+                let ApiReply::Log(content) = reply else {
+                    return Err(failure(()));
+                };
+                storage::download(content, "poker-log.txt").map_err(failure)?;
+                return Ok(ApiReply::Acknowledged(true));
             }
-            Ok(value)
+            Ok(reply)
         })
     }
     fn decision(
