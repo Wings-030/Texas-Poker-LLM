@@ -91,7 +91,6 @@ impl Room {
             cmd,
             Command::Start(..) | Command::Suspend | Command::Import(_) | Command::Next(..)
         );
-        let bets = motion::bets(self);
         let result = self.session.write().dispatch(cmd, io.now(), || io.random());
         let Ok(out) = result else {
             self.notice.set(
@@ -109,7 +108,7 @@ impl Room {
             self.status.set(String::new());
             self.motion.clear()
         }
-        self.run_effects(out, bets)
+        self.run_effects(out)
     }
     fn start(mut self, cfg: TableConfig) {
         if self.session.peek().can_resume() {

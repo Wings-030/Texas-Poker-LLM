@@ -58,13 +58,7 @@ pub enum Cue {
     Fold,
     Win,
 }
-#[derive(Clone, Debug)]
-pub enum Presentation {
-    Deal,
-    Action(PlayerAction),
-    Board(Vec<Card>),
-    Award(Vec<Award>),
-}
+pub use poker_core::HandEvent as Presentation;
 pub trait TableEffects {
     fn sound(&self, cue: Cue);
 }

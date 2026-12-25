@@ -1,7 +1,6 @@
 use super::*;
 use crate::animation::{measure_layout, AnchorKey as Key, FlyingChip};
-use std::collections::{BTreeSet, HashMap};
-pub(super) type Bets = BTreeSet<String>;
+use std::collections::HashMap;
 #[derive(Clone, Copy)]
 pub(super) struct Motion {
     anchors: Signal<HashMap<Key, Rc<MountedData>>>,
@@ -29,35 +28,13 @@ impl Motion {
         self.items.write().clear()
     }
 }
-pub(super) fn bets(app: Room) -> Bets {
-    app.session
-        .peek()
-        .game()
-        .into_iter()
-        .flat_map(|g| g.players())
-        .filter(|p| p.street_bet > 0)
-        .map(|p| p.id.clone())
-        .collect()
-}
 type Flight = (Key, Key, Option<String>);
 type Batch = (Cue, Vec<Flight>);
-fn collect(bets: &mut Bets, batches: &mut Vec<Batch>) {
-    if !bets.is_empty() {
-        batches.push((
-            Cue::Pot,
-            std::mem::take(bets)
-                .into_iter()
-                .map(|id| (Key::SeatBet(id), Key::Pot, None))
-                .collect(),
-        ))
-    }
-}
-fn plan(events: Vec<Presentation>, players: Vec<String>, mut bets: Bets) -> Vec<Batch> {
+fn plan(events: Vec<Presentation>, players: Vec<String>) -> Vec<Batch> {
     let mut batches = vec![];
     for event in events {
         match event {
             Presentation::Deal => {
-                bets.clear();
                 for _ in 0..2 {
                     batches.push((
                         Cue::Deal,
@@ -82,15 +59,23 @@ fn plan(events: Vec<Presentation>, players: Vec<String>, mut bets: Bets) -> Vec<
                         vec![(Key::Seat(id), Key::Deck, Some(crate::cards::BACK.into()))],
                     ))
                 } else if a.amount > 0 {
-                    bets.insert(id.clone());
                     batches.push((
                         Cue::Bet,
                         vec![(Key::Seat(id.clone()), Key::SeatBet(id), None)],
                     ))
                 }
             }
+            Presentation::Refund { player_id: id, .. } => batches.push((
+                Cue::Bet,
+                vec![(Key::SeatBet(id.clone()), Key::Seat(id), None)],
+            )),
+            Presentation::Collect(ids) => batches.push((
+                Cue::Pot,
+                ids.into_iter()
+                    .map(|id| (Key::SeatBet(id), Key::Pot, None))
+                    .collect(),
+            )),
             Presentation::Board(cards) => {
-                collect(&mut bets, &mut batches);
                 for c in cards {
                     batches.push((
                         Cue::Flip,
@@ -99,7 +84,6 @@ fn plan(events: Vec<Presentation>, players: Vec<String>, mut bets: Bets) -> Vec<
                 }
             }
             Presentation::Award(awards) => {
-                collect(&mut bets, &mut batches);
                 for award in awards {
                     batches.push((
                         Cue::Win,
@@ -115,7 +99,7 @@ fn plan(events: Vec<Presentation>, players: Vec<String>, mut bets: Bets) -> Vec<
     }
     batches
 }
-pub(super) fn present(mut app: Room, events: Vec<Presentation>, gen: u64, bets: Bets) {
+pub(super) fn present(mut app: Room, events: Vec<Presentation>, gen: u64) {
     let players = app
         .session
         .peek()
@@ -126,7 +110,7 @@ pub(super) fn present(mut app: Room, events: Vec<Presentation>, gen: u64, bets: 
         .filter(|p| !p.hole_cards.is_empty())
         .map(|p| p.id.clone())
         .collect();
-    let batches = plan(events, players, bets);
+    let batches = plan(events, players);
     let io = app.io();
     if *app.session.peek().runtime() != Runtime::Animating || io.reduced_motion() {
         if app.prefs().sound {
@@ -278,12 +262,14 @@ fn split_pots_are_sequential() {
         shares: Default::default(),
     };
     let steps = plan(
-        vec![Presentation::Award(vec![
-            award(0, vec!["a".into(), "b".into()]),
-            award(1, vec!["c".into()]),
-        ])],
+        vec![
+            Presentation::Collect(vec!["a".into()]),
+            Presentation::Award(vec![
+                award(0, vec!["a".into(), "b".into()]),
+                award(1, vec!["c".into()]),
+            ]),
+        ],
         vec![],
-        Bets::from(["a".into()]),
     );
     assert_eq!(
         steps.iter().map(|(c, v)| (*c, v.len())).collect::<Vec<_>>(),

@@ -50,7 +50,7 @@ impl Room {
         });
     }
 
-    pub(super) fn run_effects(mut self, out: Effects, bets: motion::Bets) {
+    pub(super) fn run_effects(mut self, out: Effects) {
         let io = self.io();
         if out.save {
             self.queue.write().enqueue(self.session.peek().data());
@@ -87,7 +87,7 @@ impl Room {
                 }
             });
         } else if !out.presentation.is_empty() {
-            motion::present(self, out.presentation, gen, bets)
+            motion::present(self, out.presentation, gen)
         }
     }
 }

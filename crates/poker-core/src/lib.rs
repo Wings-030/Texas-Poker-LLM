@@ -125,6 +125,17 @@ impl Player {
         Ok(())
     }
 }
+/// Public facts from one transition. Neither a persisted replay nor a deck projection.
+#[derive(Debug, Clone)]
+pub enum HandEvent {
+    Deal,
+    Action(PlayerAction),
+    Refund { player_id: String, amount: Chips },
+    Collect(Vec<String>),
+    Board(Vec<Card>),
+    Award(Vec<Award>),
+}
+
 #[derive(Clone)]
 pub struct GameState {
     id: String,
@@ -143,6 +154,7 @@ pub struct GameState {
     pot: Chips,
     actions: Vec<PlayerAction>,
     replay: Vec<ReplayStep>,
+    events: Vec<HandEvent>,
     result: Option<HandResult>,
     tournament: Option<TournamentState>,
 }
@@ -195,6 +207,9 @@ impl GameState {
 }
 
 impl GameState {
+    pub fn take_events(&mut self) -> Vec<HandEvent> {
+        std::mem::take(&mut self.events)
+    }
     pub fn replay(&self) -> &[ReplayStep] {
         &self.replay
     }
@@ -298,6 +313,7 @@ impl GameState {
         }
         g.config = config;
         g.tournament = tournament;
+        g.events.clear();
         g.verify()?;
         Ok(g)
     }

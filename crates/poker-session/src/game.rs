@@ -157,41 +157,15 @@ impl GameSession {
     }
     fn apply(
         &mut self,
-        next: GameState,
+        mut next: GameState,
         config: TableConfig,
-        new_hand: bool,
         now: u64,
         out: &mut Effects,
     ) -> Result<()> {
         if next.result().is_some() {
             self.data.settle(&next, now)?;
         }
-        if new_hand {
-            out.presentation.push(Presentation::Deal)
-        }
-        let offset = if new_hand {
-            0
-        } else {
-            self.table()?.replay().len()
-        };
-        let mut board = if new_hand {
-            0
-        } else {
-            self.table()?.community().len()
-        };
-        for step in next.replay().iter().skip(offset) {
-            if let Some(a) = &step.action {
-                out.presentation.push(Presentation::Action(a.clone()))
-            }
-            if step.community_cards.len() > board {
-                out.presentation
-                    .push(Presentation::Board(step.community_cards[board..].to_vec()));
-                board = step.community_cards.len();
-            }
-        }
-        if let Some(r) = next.result() {
-            out.presentation.push(Presentation::Award(r.awards.clone()))
-        }
+        out.presentation = next.take_events();
         self.config = Some(TableConfig {
             rules: next.config().clone(),
             ..config
@@ -212,7 +186,7 @@ impl GameSession {
     fn act(&mut self, m: Move, now: u64, out: &mut Effects) -> Result<()> {
         let g = self.table()?;
         let next = g.act(&g.players()[g.current_seat()].id, m, now)?;
-        self.apply(next, self.config()?.clone(), false, now, out)
+        self.apply(next, self.config()?.clone(), now, out)
     }
     fn owns(&self, t: &Ticket) -> bool {
         matches!(&self.runtime,Runtime::WaitingForAI(current) if current==t)
@@ -235,7 +209,7 @@ impl GameSession {
                 let speed = g.config().speed;
                 out.cancel = self.ticket().map(|t| t.id.request_id);
                 self.data.settings.speed = speed;
-                self.apply(g, cfg, true, now, &mut out)?;
+                self.apply(g, cfg, now, &mut out)?;
                 self.data.statistics.started(mode);
             }
             Resume if self.runtime == Runtime::Suspended && self.can_resume() => {
@@ -273,7 +247,7 @@ impl GameSession {
                     self.generation += 1;
                     out.save = true;
                 } else {
-                    self.apply(g, self.config()?.clone(), true, now, &mut out)?
+                    self.apply(g, self.config()?.clone(), now, &mut out)?
                 }
             }
             Human(m) if self.runtime == Runtime::Ready && self.table()?.current_seat() == 0 => {
