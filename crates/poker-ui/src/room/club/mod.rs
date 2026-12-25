@@ -114,18 +114,19 @@ fn Ledger() -> Element {
     let Some(g) = state.game() else {
         return rsx! {};
     };
+    let settled = *state.runtime() == Runtime::WaitingForNextHand;
     let name = |id: &String| {
         g.players()
             .iter()
             .find(|p| &p.id == id)
-            .map(|p| tr(en, &p.name))
+            .map(|p| player_name(p, en))
             .unwrap_or_default()
     };
     rsx! {
         details { class: "club-ledger",
             summary { "{t(\"牌局信息\")}" }
             div { class: "club-sheet",
-                if *state.runtime() == Runtime::WaitingForNextHand {
+                if settled {
                     if let Some(r) = g.result() {
                         for a in &r.awards {
                             strong {
@@ -153,12 +154,17 @@ fn Ledger() -> Element {
                         }
                     }
                 }
-                for s in g.replay()
+                for (i, s) in g.replay()
                     .iter()
                     .rev()
-                    .filter(|s| *state.runtime() != Runtime::Animating || s.action.is_some())
+                    .enumerate()
+                    .filter(|(_, s)| *state.runtime() != Runtime::Animating || s.action.is_some())
                 {
-                    p { "{game_text(en,&s.action_text)}" }
+                    if let Some(r) = g.result().filter(|_| settled && i == 0) {
+                        p { "{outcome(g, r, en)}" }
+                    } else {
+                        p { "{game_text(en,&s.action_text)}" }
+                    }
                 }
             }
         }
@@ -200,14 +206,19 @@ pub(super) fn ClubTable() -> Element {
     } else {
         g.phase()
     };
-    let actor = tr(en, &g.players()[g.current_seat()].name);
+    let stage = if settled && g.result().is_some_and(|r| r.reason == Reason::Uncontested) {
+        t("本手结算")
+    } else {
+        t(table::phase(street))
+    };
+    let actor = player_name(&g.players()[g.current_seat()], en);
     rsx! {
         main { class: "club-table", "data-guests": "{n}", "data-motion": movement,
             style: "--seats:{n}",
             motion::Layer {}
             header { class: "club-tools",
                 button { onclick: move |_| app.open(Page::Home), "‹  {t(\"主页\")}" }
-                span { "{hand}　{t(table::phase(street))}" }
+                span { "{hand}　{stage}" }
                 span { "{t(\"盲注\")}  {g.config().small_blind}/{g.config().big_blind}" }
                 if let Some(tour) = g.tournament() {
                     span { "Lv. {tour.blind_level+1} · {tour.hands_until_next_level}" }
@@ -258,7 +269,7 @@ pub(super) fn ClubTable() -> Element {
                 if let Some(r) = g.result().filter(|_| settled) {
                     section { class: "club-outcome", role: "status",
                         div {
-                            strong { "{game_text(en,&g.replay().last().unwrap().action_text)}" }
+                            strong { "{outcome(g, r, en)}" }
                             p { "{t(\"你的收益\")}  {r.net[&g.players()[0].id]:+}" }
                             if let Some(rank) = g.players()[0].finish_place {
                                 p { "{t(\"你的排名\")}  #{rank}" }

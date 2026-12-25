@@ -96,6 +96,8 @@
 .club-bet {margin-right:7px}
 .club-chips {display:flex;align-items:end;font-size:clamp(16px,1.55vw,28px);padding-bottom:.32em}
 .club-guest .club-chips {grid-area:1/1;justify-self:end}
+.club-guest .club-id:has(.club-hand:empty) .club-chips,
+.club-guest .club-id:not(:has(.club-chips)) .club-hand {grid-column:1/-1;justify-self:center}
 .club-bet::before,.club-chips i,.club-table .flying-chip-stack i {
   --face:#ab513c;--edge:#823624;--base:#451f19;--light:#f6ce9c;
   content:"";display:inline-block;border-radius:50%;width:1.07em;height:.43em;

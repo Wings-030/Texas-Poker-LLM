@@ -15,6 +15,31 @@ pub(super) struct SeatView {
     pub won: bool,
 }
 
+pub(super) fn player_name(p: &Player, en: bool) -> &str {
+    tr(en, if p.seat == 0 { "你" } else { &p.name })
+}
+
+// Called only after the presentation has completed. Never infer a split from
+// the number of winners: separate pots can have different recipients.
+pub(super) fn outcome(g: &GameState, r: &HandResult, en: bool) -> String {
+    let names = r
+        .winner_ids
+        .iter()
+        .filter_map(|id| g.players().iter().find(|p| &p.id == id))
+        .map(|p| player_name(p, en))
+        .collect::<Vec<_>>()
+        .join(if en { ", " } else { "、" });
+    let total = amount(g.pot());
+    match (en, r.reason, r.winner_ids.len()) {
+        (true, Reason::Uncontested, _) => format!("{names} won {total} without a showdown"),
+        (false, Reason::Uncontested, _) => format!("{names}无需摊牌赢得 {total}"),
+        (true, Reason::Showdown, 1) => format!("{names} won {total} at showdown"),
+        (false, Reason::Showdown, 1) => format!("{names}摊牌赢得 {total}"),
+        (true, _, _) => format!("Pot winners · {names}"),
+        (false, _, _) => format!("底池得主 · {names}"),
+    }
+}
+
 pub(super) fn seats(g: &GameState, en: bool, settled: bool) -> Vec<SeatView> {
     let (dealer, sb, bb) = g.positions();
     let registry = characters().expect("embedded registry");
@@ -75,7 +100,7 @@ pub(super) fn seats(g: &GameState, en: bool, settled: bool) -> Vec<SeatView> {
             };
             SeatView {
                 id: p.id.clone(),
-                name: if hero { tr(en, "你") } else { tr(en, &p.name) }.into(),
+                name: player_name(p, en).into(),
                 code: registry
                     .iter()
                     .find(|c| c.id == p.id)
@@ -113,6 +138,31 @@ pub(super) fn amount(n: Chips) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn uncontested_result_names_the_local_player_without_revealing_cards() {
+        let config = GameConfig {
+            mode: GameMode::Quick,
+            speed: GameSpeed::Instant,
+            small_blind: 25,
+            big_blind: 50,
+            hands_per_level: 5,
+        };
+        let players = vec![
+            ("hero".into(), "USER".into(), 5000),
+            ("guest".into(), "台灯".into(), 5000),
+        ];
+        let g = GameState::start("win".into(), config, players, 0, standard()).unwrap();
+        let g = g.act("guest", Move::Fold, 1).unwrap();
+        let r = g.result().unwrap();
+        assert_eq!(r.reason, Reason::Uncontested);
+        assert_eq!(
+            outcome(&g, r, true),
+            format!("You won {} without a showdown", g.pot())
+        );
+        assert_eq!(outcome(&g, r, false), format!("你无需摊牌赢得 {}", g.pot()));
+        assert!(seats(&g, true, true)[1].cards.is_empty());
+    }
+
     #[test]
     fn projected_cards_stay_hidden_until_showdown() {
         for size in 2..=9 {
