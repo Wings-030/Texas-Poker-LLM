@@ -30,4 +30,5 @@ wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 
 [features]
+default = ["private-room"]
 private-room = ["poker-ui/private-room"]

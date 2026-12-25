@@ -42,6 +42,7 @@ pub(super) fn Actions(gen: u64) -> Element {
     let max = l.max_raise_to;
     let min = l.min_raise_to.unwrap_or(max).min(max);
     let mut entry = use_signal(move || min.to_string());
+    let mut trigger = use_signal(|| None);
     let mut confirm = use_signal(|| false);
     let parsed = entry().parse::<u64>().ok();
     let target = parsed.unwrap_or(0);
@@ -129,6 +130,7 @@ pub(super) fn Actions(gen: u64) -> Element {
                 if full || l.can_all_in {
                     button {
                         class: "primary",
+                        onmounted: move |e| trigger.set(Some(e.data())),
                         disabled: action.is_none(),
                         onclick: move |_| match action {
                             Some(Move::AllIn) => confirm.set(true),
@@ -142,7 +144,10 @@ pub(super) fn Actions(gen: u64) -> Element {
             if confirm() {
                 private::Confirm {
                     label: format!("{} {}?", t("全下"), amount(stack)),
-                    oncancel: move |_| confirm.set(false),
+                    oncancel: move |_| {
+                        confirm.set(false);
+                        private::focus(trigger);
+                    },
                     onaccept: move |_| {
                         confirm.set(false);
                         commit(app, gen, Move::AllIn)

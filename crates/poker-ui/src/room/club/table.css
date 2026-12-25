@@ -125,7 +125,7 @@
   .club-table:is([data-guests="5"],[data-guests="6"]) .club-guest {width:33.33%}
   .club-hero .club-name {max-width:36vw}
   .club-portrait {height:clamp(80px,17svh,180px)}
-  .club-actor {width:min(110%,17svh,180px)}
+  .club-actor {width:min(100%,17svh,180px)}
   .club-guest .club-id {flex-direction:column-reverse;gap:2px;width:98%;min-height:65px}
   .club-guest .club-name {text-align:center}
   .club-guest .club-last {padding-top:2px;min-height:22px}
