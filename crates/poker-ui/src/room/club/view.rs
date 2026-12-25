@@ -35,31 +35,38 @@ pub(super) fn seats(g: &GameState, en: bool, settled: bool) -> Vec<SeatView> {
                 .filter_map(|(s, label)| (s == p.seat).then_some(label))
                 .collect::<Vec<_>>()
                 .join(" ");
-            let action = match p.status {
-                Status::Eliminated => tr(en, "已淘汰").into(),
-                Status::Folded => tr(en, "已弃牌").into(),
-                Status::AllIn => tr(en, "全下").into(),
-                _ if active => if en { "To act" } else { "行动中" }.into(),
-                _ => g
-                    .actions()
-                    .iter()
-                    .rev()
-                    .find(|a| a.street == g.phase() && a.player_id == p.id)
-                    .map(|a| {
-                        tr(
-                            en,
-                            match a.kind {
-                                ActionType::Call => "跟注",
-                                ActionType::Bet => "下注",
-                                ActionType::Raise => "加注",
-                                ActionType::Check => "过牌",
-                                ActionType::Fold => "弃牌",
-                                ActionType::AllIn => "全下",
-                            },
-                        )
-                        .into()
-                    })
-                    .unwrap_or_default(),
+            let action = if let Some(rank) = p
+                .finish_place
+                .filter(|_| settled || p.status == Status::Eliminated)
+            {
+                format!("#{rank}")
+            } else {
+                match p.status {
+                    Status::Eliminated => tr(en, "已淘汰").into(),
+                    Status::Folded => tr(en, "已弃牌").into(),
+                    Status::AllIn => tr(en, "全下").into(),
+                    _ if active => if en { "To act" } else { "行动中" }.into(),
+                    _ => g
+                        .actions()
+                        .iter()
+                        .rev()
+                        .find(|a| a.street == g.phase() && a.player_id == p.id)
+                        .map(|a| {
+                            tr(
+                                en,
+                                match a.kind {
+                                    ActionType::Call => "跟注",
+                                    ActionType::Bet => "下注",
+                                    ActionType::Raise => "加注",
+                                    ActionType::Check => "过牌",
+                                    ActionType::Fold => "弃牌",
+                                    ActionType::AllIn => "全下",
+                                },
+                            )
+                            .into()
+                        })
+                        .unwrap_or_default(),
+                }
             };
             let stack = if g.result().is_some() && !settled {
                 p.starting_chips - p.total_bet

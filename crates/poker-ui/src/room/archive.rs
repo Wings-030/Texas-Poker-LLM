@@ -241,7 +241,7 @@ pub fn Replay() -> Element {
                         section { class: "replay-stage",
                             div { class: "replay-meta",
                                 span { "{t(\"步骤\")} {index()+1} / {last+1}" }
-                                strong { "{t(\"主底池\")} {step.pot}" }
+                                strong { "{t(\"底池\")} {step.pot}" }
                             }
                             div { class: "community-cards",
                                 for i in 0..5 {

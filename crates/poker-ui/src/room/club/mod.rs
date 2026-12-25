@@ -6,7 +6,7 @@ mod view;
 use view::*;
 
 #[component]
-fn Actor(code: String) -> Element {
+pub(super) fn Actor(code: String) -> Element {
     let mut failed = use_signal(|| false);
     let cell = ["LP", "MG", "UM", "AC", "KY", "SP", "CK", "PN"]
         .iter()
@@ -255,12 +255,22 @@ pub(super) fn ClubTable() -> Element {
                             table::Help {}
                         }
                     }
-                    div { class:"club-controls", actions::Actions { key: "{gen}", gen } }
+                    div { class: "club-controls",
+                        actions::Actions { key: "{gen}", gen }
+                    }
                 } else if state.ticket().is_some() {
                     table::Thinking {}
                 } else if g.result().is_none() {
                     span { class: "club-wait", role: "status",
-                        "{actor}  ·  {t(\"正在思考中\")}…"
+                        if *state.runtime() == Runtime::Animating {
+                            if en {
+                                "Dealing…"
+                            } else {
+                                "牌局进行中…"
+                            }
+                        } else {
+                            "{actor}  ·  {t(\"正在思考中\")}…"
+                        }
                     }
                 }
             }

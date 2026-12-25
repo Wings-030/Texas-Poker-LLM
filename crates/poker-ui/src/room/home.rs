@@ -46,6 +46,15 @@ pub fn Home() -> Element {
     let count = c.ai_player_ids.len();
     let valid = valid_config(&c);
     let resume = app.session.read().can_resume();
+    let summary = app.session.read().game().map(|g| {
+        let mode = if g.tournament().is_some() {
+            t("锦标赛")
+        } else {
+            t("快速游戏")
+        };
+        let hand = t("第 {count} 手").replace("{count}", &g.hand_number().to_string());
+        format!("{mode}  ·  {hand}")
+    });
     let heading = t(if quick {
         "建立快速牌桌"
     } else {
@@ -61,6 +70,7 @@ pub fn Home() -> Element {
                     div { class:"club-brand", span {"♤"} "TEXAS HOLD’EM LLM" }
                     h1 { "{t(\"德州扑克\")}" }
                     if resume {
+                        if let Some(info)=summary {small {class:"club-resume","{info}"}}
                         button { class:"primary", onclick:move |_|app.open(Page::Game),
                             "{t(\"继续上次牌局\")}" span {"→"}
                         }
@@ -262,7 +272,7 @@ pub fn Home() -> Element {
                                                 }
                                                 x.player_count = x.ai_player_ids.len() + 1;
                                             },
-                                            {avatar(&bot.code, "ai-avatar")}
+                                            if PRIVATE {club::Actor{code:bot.code.clone()}}else{{avatar(&bot.code, "ai-avatar")}}
                                             strong { "{name}" }
                                             small {
                                                 if selected {

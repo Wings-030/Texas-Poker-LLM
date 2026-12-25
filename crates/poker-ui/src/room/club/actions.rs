@@ -72,7 +72,14 @@ pub(super) fn Actions(gen: u64) -> Element {
         section { class: "club-actions",
             if full {
                 div { class: "club-editor",
-                    for (k, name) in [(0,if en {"Min"}else{"最小"}), (2, "½"), (3, "¾"), (4, t("底池")), (5, t("全下"))] {
+                    for (k, name) in [
+                        (0, if en { "Min" } else { "最小" }),
+                        (2, "½"),
+                        (3, "¾"),
+                        (4, t("底池")),
+                        (5, t("全下")),
+                    ]
+                    {
                         button {
                             onclick: move |_| {
                                 let n = if k == 5 {

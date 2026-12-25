@@ -40,3 +40,53 @@
   .lobby-nav footer {margin-top:22px}
   .lobby-nav .primary {width:100%;margin-bottom:10px}
 }
+
+/* Shared surfaces for setup, statistics, hand history and preferences. */
+.private-room {
+  --muted:#bfb8a9;--text-soft:#e5dccb;--muted-dark:#aaa399;
+  --line:#d9c5a322;--line-strong:#d7ba8655;
+  background:radial-gradient(ellipse at 70% 0,#29231d,transparent 70%),#101210;
+}
+.private-room .site-header {background:#100f0dde;border-bottom:1px solid var(--line)}
+.private-room .club-back {margin-top:8px;color:var(--brass,var(--gold))}
+.private-room :is(.setup-card,.data-card,.analysis-card,.modal,.metric-card) {
+  background:linear-gradient(135deg,#272722,#181c19);
+  border:1px solid var(--line-strong);border-radius:12px;
+}
+.private-room :is(.setup-intro h2,.section-heading h2,.page-heading h1,.modal h2) {
+  color:var(--ivory);font-family:var(--serif);font-weight:500;
+}
+.private-room :is(.mode-tabs button,.ai-player-grid button,.history-list button,.toggle-row,.character-ai-card,.settings-tabs button) {
+  background:#131714;border:1px solid var(--line);color:var(--text-soft);
+}
+.private-room :is(.mode-tabs,.ai-player-grid,.history-list,.settings-tabs) :is(button.selected,button.active) {
+  background:linear-gradient(115deg,#4a3d29,#27241d);border-color:#c7a470a6;color:#ffebc8;
+}
+.private-room :is(.ai-player-grid,.mode-tabs,.history-list) button:hover {border-color:var(--gold)}
+.private-room :is(.ai-player-grid button strong,.history-list button strong,.form-grid label) {font-size:14px}
+.private-room :is(.ai-player-grid button small,.history-list small,.metric-card span,.replay-stacks span,.mode-tabs button small) {font-size:12px}
+.private-room :is(.settings-actions,.settings-tabs,.replay-controls,.filter-tabs) button {min-height:44px}
+.private-room .home-page .game-setup {padding-top:18px}
+.private-room .setup-card .ai-player-grid button {padding-left:46%;min-height:102px;overflow:hidden}
+.ai-player-grid .club-actor {position:absolute;bottom:0;left:1%;width:44%}
+.ai-player-grid button:not(.selected) .club-actor {opacity:.56}
+.ai-player-grid .club-actor img {pointer-events:none}
+.private-room .history-list button {display:flex;align-items:flex-start;flex-direction:column}
+.private-room .replay-stage {background:var(--felt);border-color:#352a20;box-shadow:inset 0 0 24px #0007}
+.private-room .replay-action {font-size:15px}
+.private-room .metric-card strong {color:var(--brass,var(--gold))}
+.private-room .modal-backdrop {background:#080705ba}
+.private-room .club-confirm {max-width:420px;text-align:center;padding:30px}
+.private-room .club-confirm button {margin:8px;min-height:44px}
+.private-room .club-confirm h2 {margin:0 0 22px;font-size:22px;line-height:1.6}
+@media (max-width:980px) {
+  .private-room .setup-card .ai-player-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .private-room .setup-card .ai-player-grid button {min-height:84px}
+  .ai-player-grid .club-actor {width:min(45%,95px)}
+}
+@media (max-width:520px) {
+  .private-room .setup-card .ai-player-grid button {min-height:90px;padding-right:2px}
+  .private-room .setup-card .ai-player-grid small {font-size:10px}
+  .private-room .setup-card .ai-player-grid strong {font-size:12px}
+}
+.club-resume {color:#e5cda6;letter-spacing:.08em;margin:-2vh 0 12px;font:16px system-ui}
