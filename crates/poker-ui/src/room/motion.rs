@@ -1,7 +1,7 @@
 use super::*;
 use crate::animation::{measure_layout, AnchorKey as Key, FlyingChip};
 use std::collections::{BTreeSet, HashMap};
-type Bets = BTreeSet<String>;
+pub(super) type Bets = BTreeSet<String>;
 #[derive(Clone, Copy)]
 pub(super) struct Motion {
     anchors: Signal<HashMap<Key, Rc<MountedData>>>,

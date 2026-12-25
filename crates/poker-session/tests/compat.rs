@@ -221,3 +221,48 @@ fn pending_hero_all_in_can_still_be_resumed() {
     tick(&mut s, Command::Resume);
     assert_eq!(*s.runtime(), Runtime::Ready);
 }
+
+#[test]
+fn scheduled_turns_follow_speed_and_ownership() {
+    let mut s = begin();
+    assert_eq!(s.next_wake(), None);
+    tick(&mut s, Command::Human(Move::Call));
+    let first = s.next_wake().unwrap();
+    assert_eq!(first.kind, WakeKind::AskAi);
+    assert_eq!(first.delay_ms, 0);
+    let mut p = s.settings().clone();
+    p.speed = GameSpeed::Fast;
+    tick(&mut s, Command::Settings(p));
+    assert_eq!(s.next_wake().unwrap().delay_ms, 250);
+    assert_eq!(
+        s.data()
+            .active_game
+            .unwrap()
+            .restore()
+            .unwrap()
+            .config()
+            .speed,
+        GameSpeed::Fast
+    );
+    tick(&mut s, Command::Suspend);
+    assert!(s.next_wake().is_none());
+    tick(&mut s, Command::Resume);
+    assert_ne!(first.generation, s.next_wake().unwrap().generation);
+    tick(&mut s, Command::Ask("t".into()));
+    assert!(s.next_wake().is_none());
+}
+
+#[test]
+fn late_auto_next_cannot_deal_after_resume() {
+    let mut s = begin();
+    let mut p = s.settings().clone();
+    p.auto_next_hand = true;
+    tick(&mut s, Command::Settings(p));
+    tick(&mut s, Command::Human(Move::Fold));
+    let next = s.next_wake().unwrap();
+    assert_eq!(next.kind, WakeKind::NextHand);
+    tick(&mut s, Command::Suspend);
+    tick(&mut s, Command::Resume);
+    assert!(!tick(&mut s, Command::Next(next.generation, standard())).save);
+    assert_eq!(s.game().unwrap().hand_number(), 1);
+}

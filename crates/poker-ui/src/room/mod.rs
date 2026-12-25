@@ -10,6 +10,7 @@ use poker_session::*;
 use serde_json::{json, Value};
 use std::rc::Rc;
 mod archive;
+mod effects;
 mod home;
 mod motion;
 mod settings;
@@ -50,7 +51,7 @@ impl Room {
         self.platform.peek().clone()
     }
     fn prefs(self) -> Preferences {
-        self.session.read().data().settings.clone()
+        self.session.read().settings().clone()
     }
     fn en(self) -> bool {
         self.prefs().language == "en"
@@ -80,17 +81,6 @@ impl Room {
             self.notice.set(tr(self.en(), "导出失败").into())
         }
     }
-    fn flush(mut self) {
-        spawn_forever(async move {
-            loop {
-                let Some((rev, snapshot)) = self.queue.write().begin() else {
-                    break;
-                };
-                let result = self.io().write(snapshot).await;
-                self.queue.write().finish(rev, result);
-            }
-        });
-    }
     fn send(mut self, cmd: Command) {
         let io = self.io();
         let reset = matches!(
@@ -115,44 +105,7 @@ impl Room {
             self.status.set(String::new());
             self.motion.clear()
         }
-        if out.save {
-            self.queue
-                .write()
-                .enqueue(self.session.peek().data().clone());
-            self.flush()
-        }
-        if let Some(t) = out.talk {
-            self.talk.set(Some(t))
-        }
-        for api in [out.cancel.map(Api::Cancel), out.stale.map(Api::Stale)]
-            .into_iter()
-            .flatten()
-        {
-            let task = io.request(api);
-            spawn_forever(async move {
-                let _ = task.await;
-            });
-        }
-        let gen = self.session.peek().generation();
-        if let Some(request) = out.request {
-            let t = self.session.peek().ticket().unwrap();
-            self.status.set("requesting".into());
-            let cb = Rc::new(move |event: poker_protocol::AiStatusEvent| {
-                if self.session.peek().generation() == gen {
-                    let mut status = self.status;
-                    status.set(event.status)
-                }
-            });
-            spawn_forever(async move {
-                let r = io.decision(request, cb).await;
-                match r {
-                    Ok(r) if r.identity == t.id => self.send(Command::Answer(t, Box::new(r))),
-                    _ => self.send(Command::Offline(t)),
-                }
-            });
-        } else if !out.presentation.is_empty() {
-            motion::present(self, out.presentation, gen, bets)
-        }
+        self.run_effects(out, bets)
     }
     fn start(mut self, cfg: TableConfig) {
         let io = self.io();
@@ -211,6 +164,7 @@ pub fn PokerApp() -> Element {
     };
     use_context_provider(|| app);
     use_hook(move || app.load());
+    effects::use_scheduler(app);
     let p = app.prefs();
     let en = p.language == "en";
     let t = move |s: &'static str| tr(en, s);

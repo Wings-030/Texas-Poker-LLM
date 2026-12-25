@@ -451,37 +451,6 @@ pub fn Table() -> Element {
     let app = room();
     let en = app.en();
     let t = move |s: &'static str| tr(en, s);
-    use_effect(move || {
-        let state = app.session.read();
-        let Some(g) = state.game() else { return };
-        let gen = state.generation();
-        let auto = state.data().settings.auto_next_hand
-            && g.phase() == Phase::Showdown
-            && !g.is_finished()
-            && *state.runtime() == Runtime::WaitingForNextHand;
-        let ask = *state.runtime() == Runtime::Ready && g.current_seat() != 0;
-        if !auto && !ask {
-            return;
-        }
-        let io = app.io();
-        let delay = match g.config().speed {
-            GameSpeed::Instant => 0,
-            GameSpeed::Fast => 250,
-            _ => 600,
-        };
-        spawn(async move {
-            io.wait(if auto { delay * 3 + 250 } else { delay }).await;
-            if gen != app.session.peek().generation() {
-                return;
-            }
-            if auto && app.prefs().auto_next_hand {
-                app.next(gen)
-            }
-            if ask && *app.session.peek().runtime() == Runtime::Ready {
-                app.send(Command::Ask(format!("{}-{gen}", io.now())))
-            }
-        });
-    });
     let state = app.session.read();
     let Some(g) = state.game() else {
         return rsx! {};
@@ -489,8 +458,8 @@ pub fn Table() -> Element {
     let n = g.players().len();
     let actor = tr(en, &g.players()[g.current_seat()].name);
     let gen = state.generation();
-    let prefs = &state.data().settings;
-    let cfg = state.data().active_game.as_ref().unwrap().config.clone();
+    let prefs = state.settings();
+    let cfg = state.config().unwrap().clone();
     let done = g.is_finished();
     let side = build_pots(g.players())
         .unwrap_or_default()

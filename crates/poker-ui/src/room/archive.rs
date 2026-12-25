@@ -11,14 +11,14 @@ pub fn Stats() -> Element {
     let mut filter = use_signal(|| 0usize);
     let mut confirm = use_signal(|| false);
     let data = app.session.read();
-    let data = data.data();
+
     let mut s = Statistics::default();
     let range = filter();
     if range == 0 {
-        s = data.statistics.clone()
+        s = data.statistics().clone()
     } else {
         for r in data
-            .history
+            .history()
             .iter()
             .filter(|r| match range {
                 1 => r.mode == GameMode::Quick,
@@ -55,7 +55,7 @@ pub fn Stats() -> Element {
     ];
     let mut rows = s.starting_hands.values().collect::<Vec<_>>();
     rows.sort_by_key(|r| std::cmp::Reverse(r.hands));
-    let total = &data.statistics;
+    let total = data.statistics();
     rsx! {
         main { class: "content-page",
             div { class: "page-heading",
@@ -172,7 +172,7 @@ pub fn Replay() -> Element {
     let mut index = use_signal(|| 0usize);
     let mut playing = use_signal(|| false);
     let state = app.session.read();
-    let history = &state.data().history;
+    let history = state.history();
     let last = history
         .get(choice())
         .map(|r| r.replay.len().saturating_sub(1))
