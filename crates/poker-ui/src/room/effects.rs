@@ -5,7 +5,7 @@ use super::*;
 pub(super) fn use_scheduler(app: Room) {
     let mut pending = use_signal(|| None::<dioxus::dioxus_core::Task>);
     let wake = use_memo(move || {
-        if (app.modal)() || (app.page)() != Page::Game {
+        if (app.modal)() || app.replacement.read().is_some() || (app.page)() != Page::Game {
             None
         } else {
             app.session.read().next_wake()
@@ -22,6 +22,7 @@ pub(super) fn use_scheduler(app: Room) {
             io.wait(next.delay_ms).await;
             if *app.page.peek() != Page::Game
                 || *app.modal.peek()
+                || app.replacement.peek().is_some()
                 || app.session.peek().next_wake() != Some(next)
             {
                 return;

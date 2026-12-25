@@ -12,3 +12,6 @@ poker-session = {path="../poker-session"}
 poker-protocol = {path="../poker-protocol"}
 poker-ai = {path="../poker-ai"}
 serde_json="1"
+
+[features]
+private-room = []

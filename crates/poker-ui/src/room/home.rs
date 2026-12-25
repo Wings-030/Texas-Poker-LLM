@@ -20,20 +20,31 @@ fn defaults(mode: GameMode) -> TableConfig {
         ai_difficulty: "normal".into(),
     }
 }
-#[component]
-pub fn Home() -> Element {
-    let app = room();
-    let en = app.en();
-    let t = move |s: &'static str| tr(en, s);
-    let mut cfg = use_signal(|| defaults(GameMode::Quick));
-    let c = cfg();
-    let quick = c.rules.mode == GameMode::Quick;
-    let count = c.ai_player_ids.len();
-    let valid = count > 0
+fn valid_config(c: &TableConfig) -> bool {
+    !c.ai_player_ids.is_empty()
         && c.starting_chips >= 200
         && c.rules.small_blind > 0
         && c.rules.big_blind > c.rules.small_blind
-        && (2..=20).contains(&c.rules.hands_per_level);
+        && (2..=20).contains(&c.rules.hands_per_level)
+}
+#[component]
+pub fn Home() -> Element {
+    let mut app = room();
+    let en = app.en();
+    let t = move |s: &'static str| tr(en, s);
+    let quick_config = use_signal(|| defaults(GameMode::Quick));
+    let tournament = use_signal(|| defaults(GameMode::Tournament));
+    let mut mode = use_signal(|| GameMode::Quick);
+    let mut setup = use_signal(|| !PRIVATE);
+    let mut cfg = if mode() == GameMode::Quick {
+        quick_config
+    } else {
+        tournament
+    };
+    let c = cfg();
+    let quick = c.rules.mode == GameMode::Quick;
+    let count = c.ai_player_ids.len();
+    let valid = valid_config(&c);
     let resume = app.session.read().can_resume();
     let heading = t(if quick {
         "建立快速牌桌"
@@ -42,8 +53,49 @@ pub fn Home() -> Element {
     });
     let badge = t(if quick { "现金模式" } else { "淘汰赛" });
     let seats = t("{count} 人牌桌").replace("{count}", &(count + 1).to_string());
+    if !setup() {
+        return rsx! {
+            main { class:"club-lobby",
+                private::Scene {}
+                div { class:"lobby-nav",
+                    div { class:"club-brand", span {"♤"} "TEXAS HOLD’EM LLM" }
+                    h1 { "{t(\"德州扑克\")}" }
+                    if resume {
+                        button { class:"primary", onclick:move |_|app.open(Page::Game),
+                            "{t(\"继续上次牌局\")}" span {"→"}
+                        }
+                        button { onclick:move |_|{mode.set(GameMode::Quick);setup.set(true);},
+                            if en {"New game"} else {"新开牌局"}
+                        }
+                    } else {
+                        button { class:"primary",onclick:move |_|{
+                            let draft=quick_config();
+                            if valid_config(&draft) {app.start(draft)} else {mode.set(GameMode::Quick);setup.set(true)}
+                        },
+                            if en {"Quick seat"} else {"快速入座"} span {"→"}
+                        }
+                    }
+                    button {onclick:move |_|{mode.set(GameMode::Tournament);setup.set(true);},
+                        "{t(\"锦标赛\")}"
+                    }
+                    button {onclick:move |_|{mode.set(GameMode::Quick);setup.set(true);},
+                        "{t(\"牌桌设置\")}"
+                    }
+                    button {onclick:move |_|app.open(Page::Replay),"{t(\"历史复盘\")}"}
+                    footer {
+                        button {onclick:move |_|app.update(|p|p.language=if en {"zh"}else{"en"}.into()), "中 / EN"}
+                        button {onclick:move |_|app.open(Page::Stats),"{t(\"统计\")}"}
+                        button {onclick:move |_|app.modal.set(true),"{t(\"偏好设置\")}"}
+                    }
+                }
+            }
+        };
+    }
     rsx! {
         main { class: "home-page",
+            if PRIVATE {
+                button { class:"club-back", onclick:move |_|setup.set(false), "←  {t(\"主页\")}" }
+            } else {
             section { class: "hero-section",
                 img { class: "hero-art", src: "/art/poker-room.png", alt: "" }
                 div { class: "hero-copy",
@@ -78,6 +130,7 @@ pub fn Home() -> Element {
                     span { "PLAY YOUR OWN HAND." }
                 }
             }
+            }
             section { class: "game-setup",
                 aside { class: "setup-sidebar",
                     div { class: "setup-intro",
@@ -93,7 +146,7 @@ pub fn Home() -> Element {
                         {
                             button {
                                 class: if m == c.rules.mode { "selected" } else { "" },
-                                onclick: move |_| cfg.set(defaults(m)),
+                                onclick: move |_| mode.set(m),
                                 i { "{icon}" }
                                 span { "{t(label)}" }
                                 small { "{t(desc)}" }

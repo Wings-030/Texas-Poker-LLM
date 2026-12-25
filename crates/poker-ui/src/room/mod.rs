@@ -10,6 +10,8 @@ use poker_session::*;
 use serde_json::{json, Value};
 use std::rc::Rc;
 mod archive;
+mod private;
+const PRIVATE: bool = cfg!(feature = "private-room");
 mod effects;
 mod home;
 mod motion;
@@ -38,6 +40,7 @@ struct Room {
     session: Signal<GameSession>,
     page: Signal<Page>,
     modal: Signal<bool>,
+    replacement: Signal<Option<TableConfig>>,
     platform: Signal<Rc<dyn Platform>>,
     queue: Signal<SaveQueue>,
     notice: Signal<String>,
@@ -108,6 +111,13 @@ impl Room {
         self.run_effects(out, bets)
     }
     fn start(mut self, cfg: TableConfig) {
+        if self.session.peek().can_resume() {
+            self.replacement.set(Some(cfg));
+        } else {
+            self.deal(cfg)
+        }
+    }
+    fn deal(mut self, cfg: TableConfig) {
         let io = self.io();
         if let Ok(deck) = io.deck() {
             let gen = self.session.peek().generation();
@@ -154,6 +164,7 @@ pub fn PokerApp() -> Element {
         session: use_signal(|| GameSession::load(Default::default()).unwrap()),
         page: use_signal(|| Page::Home),
         modal: use_signal(|| false),
+        replacement: use_signal(|| None),
         platform: use_signal(|| platform),
         queue: use_signal(SaveQueue::default),
         notice: use_signal(String::new),
@@ -172,9 +183,15 @@ pub fn PokerApp() -> Element {
     let page = *app.page.read();
     let ready = app.session.read().can_resume();
     let css = include_str!("../styles.css");
+    let private_css = if PRIVATE {
+        include_str!("private.css")
+    } else {
+        ""
+    };
+    let theme = if PRIVATE { "private-room" } else { "" };
     let anim = if p.animation { "animations" } else { "" };
     rsx! {
-        style { "{css}" }
+        style { "{css} {private_css}" }
         if (app.loading)() {
             main { class: "fatal-error", "{t(\"正在读取存档…\")}" }
         } else if (app.failed)() {
@@ -183,8 +200,9 @@ pub fn PokerApp() -> Element {
                 button { onclick: move |_| app.load(), "{t(\"重试\")}" }
             }
         } else {
-            div { class: "app card-style-{p.card_style} {anim}",
+            div { class: "app {theme} card-style-{p.card_style} {anim}",
                 onclick: move |_| app.io().unlock_audio(),
+                if !PRIVATE || page != Page::Home {
                 header { class: "site-header",
                     button {
                         class: "brand",
@@ -227,6 +245,7 @@ pub fn PokerApp() -> Element {
                         }
                     }
                 }
+                }
                 if app.queue.read().failure.is_some() {
                     aside { class: "storage-error", role: "alert",
                         p {
@@ -259,6 +278,13 @@ pub fn PokerApp() -> Element {
                         Page::Replay => rsx! {
                             Replay {}
                         },
+                    }
+                }
+                if let Some(cfg) = (app.replacement)() {
+                    private::Confirm {
+                        label: if en {"Replace the current game?"} else {"替换当前牌局？"},
+                        oncancel: move |_| app.replacement.set(None),
+                        onaccept: move |_| {app.replacement.set(None);app.deal(cfg.clone())}
                     }
                 }
                 if (app.modal)() {
