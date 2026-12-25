@@ -56,8 +56,8 @@ impl Room {
             self.queue.write().enqueue(self.session.peek().data());
             self.flush()
         }
-        if let Some(t) = out.talk {
-            self.talk.set(Some(t))
+        if !out.presentation.is_empty() || out.talk.is_some() {
+            self.talk.set(out.talk)
         }
         for api in [out.cancel.map(Api::Cancel), out.stale.map(Api::Stale)]
             .into_iter()

@@ -231,11 +231,16 @@ pub(super) fn present(mut app: Room, events: Vec<Presentation>, gen: u64, bets: 
 pub(super) fn Layer() -> Element {
     let app = room();
     let mut measured = use_signal(|| false);
+    use_drop(move || {
+        let mut anchors = app.motion.anchors;
+        anchors.write().clear();
+    });
     let items = app.motion.items.read();
     rsx! {
         style { {include_str!("motion.css")} }
         div {
             class: "table-animation-layer",
+            aria_hidden: "true",
             onmounted: move |e| app.motion.mount(Key::AnimationLayer, e),
             onresize: move |_| {
                 if measured() {

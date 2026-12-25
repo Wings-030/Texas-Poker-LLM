@@ -1,0 +1,155 @@
+.club-table {
+  --rim:clamp(163px,31svh,32vw);
+  --brass:#eecf9d;
+  --linen:#eee2cd;
+  position:relative;isolation:isolate;overflow:hidden;
+  min-height:100svh;display:flex;flex-direction:column;
+  background:#16100d url("/art/private-room/room.webp") center top / 100% calc(var(--rim) + 40px) no-repeat;
+}
+.club-table::before {
+  content:"";position:absolute;z-index:-1;pointer-events:none;
+  inset:var(--rim) -12% -18%;border-radius:50% 50% 0 0 / 12% 12% 0 0;
+  background:radial-gradient(ellipse at 50% 24%,#285243,#14392f 42%,#091e1b 68%,#050e0e 88%);
+  border-top:17px solid #291e18;box-shadow:0 -2px #b7915c,0 -5px 3px #120d0b,0 -8px 25px #09070588,inset 0 6px 11px #040c08bd;
+}
+.club-tools {
+  position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:2vw;
+  background:linear-gradient(#100c0ad4,transparent);padding:5px 3vw 16px;
+  font-size:clamp(13px,1vw,16px);text-shadow:0 1px 4px #000;color:var(--linen);z-index:4;
+}
+.club-tools button,.club-tools summary {text-shadow:inherit;cursor:pointer}
+.club-tools button:hover,.club-tools summary:hover,.club-guide summary {color:var(--brass)}
+.club-tools button:first-child {font-size:1.1em}
+.club-ledger {margin-left:auto}
+.club-sheet {
+  position:absolute;right:3vw;top:50px;width:min(350px,94vw);padding:18px 24px;
+  max-height:65svh;overflow:auto;background:#151612f7;border:1px solid #efce9838;border-radius:12px;
+}
+.club-sheet p {padding:8px 0;border-bottom:1px solid #ffffff10;margin:0}
+.club-guests {
+  display:grid;grid-template-columns:repeat(var(--seats),minmax(0,1fr));
+  width:min(96%,calc(var(--seats) * 26vw));margin:0 auto;
+}
+.club-guest {position:relative;text-align:center;min-width:0;overflow-wrap:anywhere}
+.club-portrait {display:flex;align-items:end;justify-content:center;height:calc(var(--rim) + 27px);pointer-events:none}
+.club-actor {width:min(111%,calc(var(--rim) - 14px));aspect-ratio:1;overflow:hidden;position:relative;flex:none}
+.club-actor>img {position:absolute;width:200%;height:200%;max-width:none}
+.club-symbol {width:70%;margin:16% auto}
+.club-guest:first-child:not(:only-child) .club-actor,.club-guest:last-child:not(:only-child) .club-actor {transform:translateY(5%)}
+.quiet .club-actor,.club-hero.quiet .club-hand {opacity:.58}
+.club-id {
+  display:flex;align-items:center;justify-content:center;gap:.75em;
+  position:relative;width:fit-content;max-width:98%;margin:auto;
+}
+.club-guest .club-id {
+  padding:6px 12px;min-height:54px;
+  border:1px solid #e3c48b3d;border-radius:10px;
+  background:linear-gradient(140deg,#28241ef5,#131915f5);box-shadow:0 6px 16px #07141066;
+}
+.club-guest.acting .club-id,.club-guest.won .club-id {
+  border-color:#efc789;box-shadow:0 0 20px #f5b95842,inset 0 -2px #edc37f;
+}
+.club-name {font-size:clamp(13px,1.1vw,19px);min-width:0;text-align:left;line-height:1.4}
+.club-name strong {font-weight:500}
+.club-name small {color:#ffe2a1;font:bold .8em Georgia;margin-left:6px}
+.club-stack {font-size:1.1em;color:var(--brass);font-weight:550}
+.club-hand {display:flex;flex:none}
+.club-hand:empty {display:none}
+.club-hand .playing-card {width:clamp(65px,min(7.5vw,12svh),142px);transform:rotate(-9deg);transform-origin:bottom}
+.club-hand .playing-card+.playing-card {margin-left:-22%;transform:rotate(6deg)}
+.club-hand .playing-card.small {width:clamp(19px,1.75vw,33px);border-radius:3px}
+.club-guest .club-hand:has(.card-front) .playing-card {width:clamp(25px,2.4vw,43px)}
+.club-last {min-height:28px;padding-top:5px;font-size:clamp(12px,1vw,16px);color:#e0ded1}
+.acting .club-last,.won .club-name strong {color:#ffd88c}
+.club-bet {margin-right:7px}
+.club-bet::before,.club-chips i {
+  content:"";display:inline-block;border-radius:50%;width:1.3em;height:.8em;
+  background:radial-gradient(ellipse,#831f1b 35%,transparent 38%),repeating-conic-gradient(#f6dbbb 0 17deg,#a63730 18deg 45deg);
+  border:1px solid #ebc18785;box-shadow:0 2px #4e140e,0 4px #aed2bd44,0 6px #52170f,0 9px 6px #0009;
+}
+.club-bet::before {margin-right:5px}
+.club-middle {position:relative;margin:auto 0;display:grid;justify-items:center;padding:6px 0 12px;gap:1.3svh}
+.club-pot {display:flex;gap:12px;align-items:center;font:clamp(15px,1.45vw,23px) var(--serif);color:var(--linen)}
+.club-pot strong {font:500 1.45em Georgia;color:#ffe5b7}
+.club-chips {display:flex;align-items:end;padding-bottom:4px}
+.club-chips i {font-size:.85em}
+.club-chips i+i {margin-left:-.2em}
+.club-chips i:nth-child(2) {transform:translateY(-6px);filter:hue-rotate(185deg)}
+.club-chips i:last-child {filter:grayscale(.95)}
+.club-board {display:flex;gap:clamp(5px,.8vw,16px)}
+.club-board .playing-card {width:clamp(46px,min(6.2vw,10svh),114px)}
+.club-board .card-slot {background:#07181124;border:1px solid #ebddb637}
+.club-deck {position:absolute;left:9%;top:30%;transform:rotate(-14deg)}
+.club-deck .playing-card {width:clamp(33px,3.5vw,64px);box-shadow:0 2px #211915,0 5px #b3a892,0 7px #382e22,0 9px #b3a892,0 15px 18px #0008}
+.club-talk {font-size:14px;max-width:80%;overflow-wrap:anywhere}
+.club-dock {
+  font-size:16px;color:var(--linen);border:0;min-height:clamp(153px,23svh,300px);padding:12px 6vw 3svh;gap:2vw;display:flex;
+  justify-content:space-between;align-items:center;background:linear-gradient(transparent,#030909a8);
+}
+.club-hero {display:grid;justify-items:end;position:relative}
+.club-hero .club-id {gap:15px;max-width:100%}
+.club-hero .club-name {width:max-content;max-width:15vw}
+.club-hero .club-name {font-size:clamp(16px,1.5vw,26px);overflow-wrap:anywhere}
+.club-hero .club-last {position:absolute;bottom:3%;min-height:0}
+.club-actions,.club-outcome {width:min(49vw,750px)}
+.club-editor {display:grid;grid-template-columns:repeat(5,auto) minmax(60px,1fr) 19%;align-items:center;gap:6px;margin-bottom:12px}
+.club-editor input {width:100%;min-width:0;accent-color:var(--brass)}
+.club-editor button,.club-buttons button:not(.primary),.club-editor input[type=text] {
+  background:#0d1c19bf;color:var(--linen);border:1px solid #dac08a61;
+  border-radius:8px;min-height:44px;padding:4px .7em;text-align:center;
+}
+.club-editor input[aria-invalid=true] {border-color:coral}
+.club-buttons {display:flex;gap:10px}
+.club-buttons button {flex:1;min-height:clamp(48px,7svh,76px);font-size:clamp(16px,1.45vw,25px);overflow-wrap:anywhere}
+.club-buttons button.primary {flex:1.45;background:linear-gradient(155deg,#ffe6b6,#c79b61);color:#20160d}
+.club-buttons button:first-child {color:#ffb49c}
+.club-outcome {display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:clamp(16px,1.5vw,26px)}
+.club-outcome p {margin:.5em 0 0;color:var(--brass)}
+.club-outcome button {flex:none}
+.club-guide summary {cursor:pointer}
+.club-guide .beginner-help {position:absolute;left:3vw;bottom:22%;width:min(380px,90vw);z-index:3;background:#0b1613}
+.club-wait {font:clamp(16px,1.4vw,24px) var(--serif);color:var(--brass)}
+.club-dock .ai-thinking-dock {position:static}
+@media (max-width:1100px) {
+  .club-guest .club-id {gap:4px;padding:5px}
+  .club-actions {width:56vw}
+  .club-editor button {font-size:14px;padding:4px 7px}
+  .club-dock {padding-inline:4vw}
+}
+@media (max-width:850px) {
+  .club-table {--rim:190px;background-size:auto 290px}
+  .club-tools {position:relative;flex-wrap:wrap;gap:0 13px;padding:0 3vw 6px;justify-content:center;background:#0a0909a1}
+  .club-ledger {margin:0}
+  .club-guests {width:98%;display:flex;flex-wrap:wrap;justify-content:center}
+  .club-guest {width:calc(100% / min(4,var(--seats)))}
+  .club-table:is([data-guests="5"],[data-guests="6"]) .club-guest {width:33.33%}
+  .club-hero .club-name {max-width:36vw}
+  .club-portrait {height:clamp(80px,17svh,180px)}
+  .club-actor {width:min(110%,17svh,180px)}
+  .club-guest .club-id {flex-direction:column-reverse;gap:2px;width:98%;min-height:65px}
+  .club-guest .club-name {text-align:center}
+  .club-guest .club-last {padding-top:2px;min-height:22px}
+  .club-guest .club-hand .playing-card.small {width:17px}
+  .club-guest .club-hand:has(.card-front) .playing-card {width:24px}
+  .club-table:is([data-guests="5"],[data-guests="6"],[data-guests="7"],[data-guests="8"]) .club-portrait {height:60px}
+  .club-table:is([data-guests="5"],[data-guests="6"],[data-guests="7"],[data-guests="8"]) .club-actor {width:68px}
+  .club-dock {flex-wrap:wrap;justify-content:center;padding:9px 4vw 16px;gap:12px}
+  .club-hero .club-hand .playing-card {width:52px}
+  .club-hero .club-last {position:static;align-self:center}
+  .club-hero {display:flex;gap:14px}
+  .club-actions,.club-outcome {width:100%}
+  .club-editor {grid-template-columns:repeat(5,1fr);gap:5px}
+  .club-editor input[type=range] {grid-column:span 3}
+  .club-editor input[type=text] {grid-column:span 2}
+  .club-editor button {padding:4px}
+  .club-buttons {gap:5px}
+  .club-buttons button {padding:6px}
+  .club-deck {left:2vw}
+  .club-deck .playing-card {width:23px}
+}
+@media (max-width:390px) {
+  .club-board .playing-card {width:39px}
+  .club-guest .club-name {font-size:12px}
+  .club-tools {font-size:12px}
+}
+.club-controls {display:contents}

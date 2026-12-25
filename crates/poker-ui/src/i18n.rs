@@ -16,6 +16,7 @@ pub fn tr(en: bool, s: &str) -> &str {
   "大模型与角色提示词 · 可选"=>"Models & character prompts · Optional",
   "{count} 人牌桌"=>"Table for {count}",
   "德州扑克"=>"Texas Hold'em",
+  "你"=>"You",
   "主页"=>"Home",
   "牌桌"=>"Table",
   "统计"=>"Stats",

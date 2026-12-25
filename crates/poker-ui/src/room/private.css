@@ -30,7 +30,7 @@
 .lobby-nav>button:not(.primary)::before {content:"";width:14px;height:1px;background:#ceb587}
 .lobby-nav>button:not(.primary):hover {color:var(--gold)}
 .lobby-nav .primary {justify-content:space-between;width:clamp(255px,24vw,410px);background:linear-gradient(155deg,#fff0d3,#d4ae78);padding:16px 23px;color:#23170d;margin-bottom:3vh}
-.lobby-nav footer {display:flex;gap:26px;margin-top:9vh;font:15px system-ui}
+.lobby-nav footer {color:#cfbea8;padding-inline:0;display:flex;gap:26px;margin-top:9vh;font:15px system-ui}
 @media (max-width:720px) {
   .club-lobby {align-items:end;min-height:max(100svh,730px)}
   .club-lobby::before {background:linear-gradient(transparent 20%,#0c0b0acc 43%,#0c0b0a 66%)}

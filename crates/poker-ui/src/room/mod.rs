@@ -10,6 +10,7 @@ use poker_session::*;
 use serde_json::{json, Value};
 use std::rc::Rc;
 mod archive;
+mod club;
 mod private;
 const PRIVATE: bool = cfg!(feature = "private-room");
 mod effects;
@@ -184,7 +185,7 @@ pub fn PokerApp() -> Element {
     let ready = app.session.read().can_resume();
     let css = include_str!("../styles.css");
     let private_css = if PRIVATE {
-        include_str!("private.css")
+        concat!(include_str!("private.css"), include_str!("club/table.css"))
     } else {
         ""
     };
@@ -202,7 +203,7 @@ pub fn PokerApp() -> Element {
         } else {
             div { class: "app {theme} card-style-{p.card_style} {anim}",
                 onclick: move |_| app.io().unlock_audio(),
-                if !PRIVATE || page != Page::Home {
+                if !PRIVATE || !matches!(page, Page::Home | Page::Game) {
                 header { class: "site-header",
                     button {
                         class: "brand",
@@ -269,6 +270,7 @@ pub fn PokerApp() -> Element {
                         Page::Home => rsx! {
                             Home {}
                         },
+                        Page::Game if PRIVATE => rsx! { club::ClubTable {} },
                         Page::Game => rsx! {
                             Table {}
                         },

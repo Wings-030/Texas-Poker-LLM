@@ -90,7 +90,7 @@ fn layout(n: usize) -> &'static [(u8, u8)] {
         _ => &[],
     }
 }
-fn phase(p: Phase) -> &'static str {
+pub(super) fn phase(p: Phase) -> &'static str {
     match p {
         Phase::Preflop => "翻牌前",
         Phase::Flop => "翻牌",
@@ -369,7 +369,7 @@ fn Actions() -> Element {
 }
 
 #[component]
-fn Help() -> Element {
+pub(super) fn Help() -> Element {
     let app = room();
     let en = app.en();
     let t = move |s: &'static str| tr(en, s);
@@ -425,7 +425,7 @@ fn Help() -> Element {
     }
 }
 #[component]
-fn Thinking() -> Element {
+pub(super) fn Thinking() -> Element {
     let app = room();
     let en = app.en();
     let Some(ticket) = app.session.read().ticket() else {
