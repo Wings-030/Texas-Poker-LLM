@@ -6,24 +6,40 @@ mod view;
 use view::*;
 
 #[component]
-pub(super) fn Actor(code: String) -> Element {
+pub(super) fn Actor(code: String, #[props(default = false)] seated: bool) -> Element {
     let mut failed = use_signal(|| false);
     let cell = ["LP", "MG", "UM", "AC", "KY", "SP", "CK", "PN"]
         .iter()
         .position(|&c| c == code);
     rsx! {
-        div { class: "club-actor", aria_hidden: "true",
+        div { class: "club-actor", aria_hidden: "true", "data-code": "{code}",
             if let Some(i) = cell.filter(|_| !failed()) {
-                img {
-                    src: if i < 4 { "/art/private-room/cast-a.webp" } else { "/art/private-room/cast-b.webp" },
-                    style: "left:-{i%2*100}%;top:-{i/2%2*100}%;",
-                    alt: "",
-                    draggable: "false",
-                    onerror: move |_| failed.set(true),
+                // The two masks share a decoded sheet. Setup only needs the still.
+                for layer in ["club-body", "club-head"].into_iter().take(if seated { 2 } else { 1 }) {
+                    div { class: "{layer}",
+                        img {
+                            src: if i < 4 { "/art/private-room/cast-a.webp" } else { "/art/private-room/cast-b.webp" },
+                            style: "left:-{i%2*100}%;top:-{i/2%2*100}%;",
+                            alt: "",
+                            draggable: "false",
+                            onerror: move |_| failed.set(true),
+                        }
+                    }
                 }
             } else {
                 {avatar(&code, "club-symbol")}
             }
+        }
+    }
+}
+
+#[component]
+fn ChipsOnFelt() -> Element {
+    rsx! {
+        span { class: "club-chips", aria_hidden: "true",
+            i {}
+            i {}
+            i {}
         }
     }
 }
@@ -43,19 +59,27 @@ fn Place(seat: SeatView, hero: bool) -> Element {
     } else {
         ""
     };
+    let pose = match app.motion.gesture.read().as_ref() {
+        Some((player, Cue::Bet)) if player == &id => "push",
+        Some((player, Cue::Fold)) if player == &id => "fold",
+        _ => "",
+    };
     let kind = if hero { "club-hero" } else { "club-guest" };
     rsx! {
-        article { class: "{kind} {state}", "data-player-id": "{seat.id}",
+        article { class: "{kind} {state}", "data-gesture": pose, "data-player-id": "{seat.id}",
             if !hero {
                 div { class: "club-portrait",
                     if seat.status != Status::Eliminated {
-                        Actor { key: "{seat.code}", code: seat.code }
+                        Actor { key: "{seat.code}", code: seat.code, seated: true }
                     }
                 }
             }
             div {
                 class: "club-id",
                 onmounted: move |e| app.motion.mount(Anchor::Seat(id.clone()), e),
+                if seat.stack > 0 {
+                    ChipsOnFelt {}
+                }
                 div { class: "club-hand",
                     for card in seat.cards {
                         Face { card, small: !hero }
@@ -155,6 +179,13 @@ pub(super) fn ClubTable() -> Element {
     let prefs = state.settings();
     let settled = *state.runtime() == Runtime::WaitingForNextHand;
     let turn = *state.runtime() == Runtime::Ready && g.current_seat() == 0;
+    let movement = if !prefs.animation || prefs.speed == GameSpeed::Instant {
+        "still"
+    } else if prefs.speed == GameSpeed::Fast {
+        "fast"
+    } else {
+        "normal"
+    };
     let mut players = seats(g, en, settled);
     let hero = players.remove(0);
     let n = players.len();
@@ -171,7 +202,8 @@ pub(super) fn ClubTable() -> Element {
     };
     let actor = tr(en, &g.players()[g.current_seat()].name);
     rsx! {
-        main { class: "club-table", "data-guests": "{n}",
+        main { class: "club-table", "data-guests": "{n}", "data-motion": movement,
+            style: "--seats:{n}",
             motion::Layer {}
             header { class: "club-tools",
                 button { onclick: move |_| app.open(Page::Home), "‹  {t(\"主页\")}" }
@@ -184,7 +216,7 @@ pub(super) fn ClubTable() -> Element {
                 button { onclick: move |_| app.start(cfg.clone()), "{t(\"重新开始\")}" }
                 button { onclick: move |_| app.modal.set(true), "{t(\"偏好设置\")}" }
             }
-            section { class: "club-guests", style: "--seats:{n}",
+            section { class: "club-guests",
                 for seat in players {
                     Place { key: "{seat.id}", seat, hero: false }
                 }
@@ -198,10 +230,8 @@ pub(super) fn ClubTable() -> Element {
                 div {
                     class: "club-pot",
                     onmounted: move |e| app.motion.mount(Anchor::Pot, e),
-                    span { class: "club-chips",
-                        i {}
-                        i {}
-                        i {}
+                    if g.pot() > 0 {
+                        ChipsOnFelt {}
                     }
                     "{t(\"底池\")}"
                     strong { "{amount(g.pot())}" }
@@ -251,7 +281,9 @@ pub(super) fn ClubTable() -> Element {
                 } else if turn {
                     if prefs.beginner_help && prefs.show_hints {
                         details { class: "club-guide",
-                            summary { "{t(\"学习助手\")}" }
+                            summary { aria_label: t("学习助手"),
+                                if en { "Hints" } else { "学习助手" }
+                            }
                             table::Help {}
                         }
                     }

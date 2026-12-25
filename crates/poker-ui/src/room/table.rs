@@ -8,12 +8,24 @@ pub(super) fn Face(
     #[props(default = false)] small: bool,
     #[props(default = false)] slot: bool,
 ) -> Element {
-    let motion = room().motion;
+    let app = room();
+    let motion = app.motion;
     let mut failed = use_signal(String::new);
     let path = card
         .map(crate::cards::path)
         .unwrap_or_else(|| crate::cards::BACK.into());
     let label = card.as_ref().map(card_text).unwrap_or_else(|| "♠".into());
+    let accessible_label = if card.is_some() {
+        label.as_str()
+    } else if slot {
+        if app.en() {
+            "Empty board slot"
+        } else {
+            "公共牌空位"
+        }
+    } else {
+        tr(app.en(), "背面朝上的牌")
+    };
     let kind = if card.is_some() {
         "card-front"
     } else if slot {
@@ -32,7 +44,8 @@ pub(super) fn Face(
                 }
             },
             "data-rank": "{rank}",
-            aria_label: "{label}",
+            role: "img",
+            aria_label: "{accessible_label}",
             if !slot || card.is_some() {
                 if failed() == path {
                     span { class: "card-artwork-fallback",

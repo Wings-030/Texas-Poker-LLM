@@ -86,12 +86,26 @@ pub fn Home() -> Element {
                         }
                     }
                     button {onclick:move |_|{mode.set(GameMode::Tournament);setup.set(true);},
+                        svg {
+                            view_box: "0 0 24 24", "aria-hidden": "true",
+                            path { d: "M6 3h12v5a6 6 0 0 1-12 0ZM6 5H2v2a5 5 0 0 0 6 5m10-7h4v2a5 5 0 0 1-6 5m-4 2v6m-5 1h10" }
+                        }
                         "{t(\"锦标赛\")}"
                     }
                     button {onclick:move |_|{mode.set(GameMode::Quick);setup.set(true);},
+                        svg {
+                            view_box: "0 0 24 24", "aria-hidden": "true",
+                            path { d: "M2 5h3m4 0h13M2 12h12m4 0h4M2 19h5m4 0h11M9 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm9 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm-7 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z" }
+                        }
                         "{t(\"牌桌设置\")}"
                     }
-                    button {onclick:move |_|app.open(Page::Replay),"{t(\"历史复盘\")}"}
+                    button {onclick:move |_|app.open(Page::Replay),
+                        svg {
+                            view_box: "0 0 24 24", "aria-hidden": "true",
+                            path { d: "M2 10a10 10 0 1 1 4 10M2 5v6h6m4-4v6l4 2" }
+                        }
+                        "{t(\"历史复盘\")}"
+                    }
                     footer {
                         button {onclick:move |_|app.update(|p|p.language=if en {"zh"}else{"en"}.into()), "中 / EN"}
                         button {onclick:move |_|app.open(Page::Stats),"{t(\"统计\")}"}

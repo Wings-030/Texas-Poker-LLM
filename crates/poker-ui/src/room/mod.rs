@@ -58,7 +58,7 @@ impl Room {
         self.session.read().settings().clone()
     }
     fn en(self) -> bool {
-        self.prefs().language == "en"
+        self.session.read().settings().language == "en"
     }
     fn open(mut self, page: Page) {
         if *self.page.peek() == page {

@@ -6,6 +6,7 @@ pub(super) struct Motion {
     anchors: Signal<HashMap<Key, Rc<MountedData>>>,
     pub(super) visible: Signal<usize>,
     items: Signal<Vec<FlyingItem>>,
+    pub(super) gesture: Signal<Option<(String, Cue)>>,
 }
 struct FlyingItem {
     style: String,
@@ -17,6 +18,7 @@ pub(super) fn use_motion() -> Motion {
         anchors: use_signal(HashMap::new),
         visible: use_signal(|| 5),
         items: use_signal(Vec::new),
+        gesture: use_signal(|| None),
     }
 }
 impl Motion {
@@ -25,6 +27,9 @@ impl Motion {
     }
     pub(super) fn clear(mut self) {
         self.visible.set(5);
+        if self.gesture.peek().is_some() {
+            self.gesture.set(None);
+        }
         self.items.write().clear()
     }
 }
@@ -99,6 +104,15 @@ fn plan(events: Vec<Presentation>, players: Vec<String>) -> Vec<Batch> {
     }
     batches
 }
+// Only an outgoing public action moves the player. A refund travels in reverse.
+fn gesture(cue: Cue, flights: &[Flight]) -> Option<(String, Cue)> {
+    match (cue, flights.first()?) {
+        (Cue::Bet, (Key::Seat(id), Key::SeatBet(_), _))
+        | (Cue::Fold, (Key::Seat(id), Key::Deck, _)) => Some((id.clone(), cue)),
+        _ => None,
+    }
+}
+
 pub(super) fn present(mut app: Room, events: Vec<Presentation>, gen: u64) {
     let players = app
         .session
@@ -164,6 +178,11 @@ pub(super) fn present(mut app: Room, events: Vec<Presentation>, gen: u64) {
             }
             let duration_ms = (260. * scale) as u32;
             let mut end = 0;
+            if PRIVATE {
+                if let Some(pose) = gesture(cue, &flights) {
+                    app.motion.gesture.set(Some(pose));
+                }
+            }
             let items = flights
                 .into_iter()
                 .enumerate()
@@ -203,6 +222,9 @@ pub(super) fn present(mut app: Room, events: Vec<Presentation>, gen: u64) {
                 app.motion.visible.set(shown);
             }
             app.motion.items.write().clear();
+            if app.motion.gesture.peek().is_some() {
+                app.motion.gesture.set(None);
+            }
             io.wait(18).await;
         }
         if active() {
@@ -275,4 +297,18 @@ fn split_pots_are_sequential() {
         steps.iter().map(|(c, v)| (*c, v.len())).collect::<Vec<_>>(),
         [(Cue::Pot, 1), (Cue::Win, 2), (Cue::Win, 1)]
     );
+}
+
+#[test]
+fn only_outgoing_actions_drive_gestures() {
+    let seat = Key::Seat("guest".into());
+    let chips = Key::SeatBet("guest".into());
+    let forward = [(seat.clone(), chips.clone(), None)];
+    let refund = [(chips, seat.clone(), None)];
+    let fold = [(seat.clone(), Key::Deck, None)];
+    assert!(matches!(gesture(Cue::Bet, &forward), Some((id, Cue::Bet)) if id == "guest"));
+    assert!(matches!(gesture(Cue::Fold, &fold), Some((_, Cue::Fold))));
+    assert!(gesture(Cue::Bet, &refund).is_none());
+    assert!(gesture(Cue::Win, &[(Key::Pot, seat, None)]).is_none());
+    assert!(gesture(Cue::Deal, &[]).is_none());
 }
