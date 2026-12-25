@@ -16,7 +16,7 @@ The game runs in your browser as a Rust WebAssembly app built with Dioxus. A loc
 2. Run the commands below. If you downloaded the source ZIP from GitHub, extract it, open a terminal in the folder containing `Cargo.toml`, and start with `rustup show`.
 
 ```sh
-git clone https://github.com/Wings-030/Texas-Poker-LLM.git
+git clone --branch Rust-remake https://github.com/Wings-030/Texas-Poker-LLM.git
 cd Texas-Poker-LLM
 rustup show
 cargo install dioxus-cli --version 0.7.10 --locked
@@ -46,12 +46,13 @@ When the terminal shows `Running` and `poker-server`, **open [http://127.0.0.1:3
 
 ## Your first hand
 
-Select **EN** in the header, choose **Quick Game** and keep the default 5,000 chips and 25/50 blinds. Click character cards to add or remove opponents, then select **Take a Seat**. The lobby below shows the default six-player setup.
+The private room opens by default on `Rust-remake`. Use **中 / EN** in the lobby to switch languages. Select **Quick seat** to join five opponents with 5,000 chips and 25/50 blinds. Use **Table Settings** to choose opponents, stakes and speed, or **Tournament** to play with rising blinds. Select **Take a Seat** to start.
 
-![Lobby with game modes on the left and controls for blinds, difficulty, speed and opponents on the right](docs/previews/lobby-en.jpg)
+![Private room lobby with the lamp host and quick seat button](docs/previews/lobby-en.jpg)
 
-- **Table** enables legal actions as the hand progresses. When several players go all-in, the game settles each side pot separately.
-- **Preferences** controls sound, animation, automatic advancement and beginner assistance.
+- **Betting** shows the total bet or raise target. Presets and the slider only change the amount. All-in opens a confirmation with **Cancel** focused. Tab and Shift+Tab cycle between the two choices. Esc returns focus to the all-in button without betting.
+- **Game Info** lists the action history and individual pot awards. The underline marks the active seat during play. On smaller screens the players wrap into rows. [Heads-up](docs/previews/heads-up.jpg) · [Nine seats](docs/previews/nine.jpg) · [Mobile](docs/previews/mobile.jpg)
+- **Preferences** controls sound, animation, automatic advancement and beginner assistance. Instant speed, disabled animations and the system reduced-motion preference suppress character motion and flights.
 - **Stats** tracks hands played, VPIP, preflop raises and net chips. **Replays** lets you step through the action while keeping unshown opponents’ cards hidden.
 
 ## Connect an LLM
@@ -75,13 +76,19 @@ IndexedDB stores the current game, preferences, lifetime stats and latest 300 ha
 
 The [Web client](apps/web) handles browser storage, audio and network requests. The [Axum server](apps/server) serves static files and the API. The [workspace crates](crates) implement the poker engine, local AI, model protocol, session and UI.
 
-The [Private Room frontend proposal (in Chinese)](FRONTEND.zh-CN.md) covers the lobby and first-person table concepts, component boundaries and rollout criteria. The screenshots above show the current release.
+The [Private Room architecture and verification notes (in Chinese)](FRONTEND.zh-CN.md) cover the lobby and first-person table concepts, component boundaries and rollout criteria. The screenshots show the running Web app. [Artwork credits](public/art/private-room/README.md) · [Browser checks and measurements](docs/private-room-validation.zh-CN.md)
 
 ```sh
 cargo test --locked --workspace --exclude poker-web
 cargo check --locked -p poker-web --target wasm32-unknown-unknown
 dx build --package poker-web --platform web --release --locked
 cargo build --locked --release -p poker-server
+```
+
+To build the previous layout using the same save format, run the command below and serve the resulting directory with the server binary. The launch scripts rebuild the default layout. Keep a backup and use the same browser origin when testing a save across builds.
+
+```sh
+dx build --package poker-web --platform web --release --locked --no-default-features
 ```
 
 When launching the server binary directly, set `POKER_DIST` to `target/dx/poker-web/release/web/public`. The launch scripts set this for you. The server binds to `127.0.0.1`. `PORT` defaults to `3000` and `AI_LOG_DIR` to `logs`. Set `DEBUG_AI=true` to enable the health endpoint’s debug flag. For public deployments, use an HTTPS reverse proxy, disable response buffering for SSE and restrict access to the log directory.

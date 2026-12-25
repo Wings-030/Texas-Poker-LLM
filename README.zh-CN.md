@@ -16,7 +16,7 @@
 2. 在终端运行以下命令。如果已经下载并解压了 GitHub 上的源码 ZIP，请直接进入包含 `Cargo.toml` 的目录，从 `rustup show` 开始。
 
 ```sh
-git clone https://github.com/Wings-030/Texas-Poker-LLM.git
+git clone --branch Rust-remake https://github.com/Wings-030/Texas-Poker-LLM.git
 cd Texas-Poker-LLM
 rustup show
 cargo install dioxus-cli --version 0.7.10 --locked
@@ -46,12 +46,13 @@ cargo install dioxus-cli --version 0.7.10 --locked
 
 ## 第一手牌
 
-在主页选择 **快速游戏**，保留默认的 5,000 筹码和 25/50 盲注，点击角色卡片增减对手，再点 **坐下并开始**。下图是默认的六人桌配置。
+`Rust-remake` 默认打开私人牌室。点 **快速入座**，即可与五名对手在 5,000 筹码、25/50 盲注的牌桌上开局。要换对手、盲注或速度，点 **牌桌设置**。想玩逐级升盲的比赛，点 **锦标赛**，配置好后点 **坐下并开始**。
 
-![游戏大厅，左侧选择模式，右侧调整盲注、难度、速度和对手](docs/previews/lobby.jpg)
+![私人牌室大厅，左侧快速入座，右侧是迎宾台灯](docs/previews/lobby.jpg)
 
-- **牌桌** 根据当前局面开放过牌、跟注、加注、全下等操作。遇到多人全下时，主池与边池分别结算。
-- **偏好设置** 可以调整动画、音效、自动下一手和新手辅助。页头的「中 / EN」切换语言。
+- **下注** 的快捷额和滑杆只调整本街目标总额。全下前会显示实际投入，焦点默认落在「取消」。Tab 和 Shift+Tab 在两个选项间循环，Esc 取消并将焦点送回全下按钮。
+- **牌局信息** 可查看行动记录和各底池的分配。行动位有文字和细线提示，窄屏自动分排。[双人桌](docs/previews/heads-up.jpg) · [九人桌](docs/previews/nine.jpg) · [手机端](docs/previews/mobile.jpg)
+- **偏好设置** 可以调整动画、音效、自动下一手和新手辅助。大厅底部的「中 / EN」切换语言。关闭动画、选择即时速度或启用系统减少动态效果，可跳过人物动作和牌筹飞行。
 - **统计** 可查看入池率、翻牌前加注率和筹码盈亏。**历史复盘** 可逐步回看行动，未公开的对手底牌保持隐藏。
 
 ## 接入大模型
@@ -75,13 +76,19 @@ cargo install dioxus-cli --version 0.7.10 --locked
 
 [Web 客户端](apps/web) 负责浏览器存储、音效与网络请求。[Axum 服务](apps/server) 托管静态资源和 API。[crates](crates) 包含规则引擎、本地 AI、模型协议、会话和界面。
 
-[「私人牌室」前端架构方案](FRONTEND.zh-CN.md) 包含大厅和第一人称牌桌的设计稿、组件边界与分阶段验收标准。当前版本界面见上方截图。
+[「私人牌室」前端架构方案](FRONTEND.zh-CN.md) 包含大厅和第一人称牌桌的设计稿、组件边界与分阶段验收标准。上图均为运行中的 Web 界面。[美术来源](public/art/private-room/README.md) · [浏览器验收和性能记录](docs/private-room-validation.zh-CN.md)
 
 ```sh
 cargo test --locked --workspace --exclude poker-web
 cargo check --locked -p poker-web --target wasm32-unknown-unknown
 dx build --package poker-web --platform web --release --locked
 cargo build --locked --release -p poker-server
+```
+
+如需回退旧版布局，执行下方构建命令，再直接运行服务二进制并指定静态目录。启动脚本会重新构建默认新版。两种布局共用 v1 存档，跨版本验证前请导出备份并保持浏览器访问地址不变。
+
+```sh
+dx build --package poker-web --platform web --release --locked --no-default-features
 ```
 
 直接运行服务二进制时，将 `POKER_DIST` 指向 `target/dx/poker-web/release/web/public`。启动脚本已自动设置此路径。服务监听 `127.0.0.1`，`PORT` 默认值为 `3000`，`AI_LOG_DIR` 默认为 `logs`。`DEBUG_AI=true` 会开启健康接口的调试标记。对外部署时请使用 HTTPS 反向代理，关闭 SSE 响应缓冲，并限制日志目录访问权限。
