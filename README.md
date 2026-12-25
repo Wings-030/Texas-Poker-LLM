@@ -75,6 +75,8 @@ IndexedDB stores the current game, preferences, lifetime stats and latest 300 ha
 
 The [Web client](apps/web) handles browser storage, audio and network requests. The [Axum server](apps/server) serves static files and the API. The [workspace crates](crates) implement the poker engine, local AI, model protocol, session and UI.
 
+The [Private Room frontend proposal (in Chinese)](FRONTEND.zh-CN.md) covers the lobby and first-person table concepts, component boundaries and rollout criteria. The screenshots above show the current release.
+
 ```sh
 cargo test --locked --workspace --exclude poker-web
 cargo check --locked -p poker-web --target wasm32-unknown-unknown

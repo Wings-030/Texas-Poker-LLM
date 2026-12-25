@@ -75,6 +75,8 @@ cargo install dioxus-cli --version 0.7.10 --locked
 
 [Web 客户端](apps/web) 负责浏览器存储、音效与网络请求。[Axum 服务](apps/server) 托管静态资源和 API。[crates](crates) 包含规则引擎、本地 AI、模型协议、会话和界面。
 
+[「私人牌室」前端架构方案](FRONTEND.zh-CN.md) 包含大厅和第一人称牌桌的设计稿、组件边界与分阶段验收标准。当前版本界面见上方截图。
+
 ```sh
 cargo test --locked --workspace --exclude poker-web
 cargo check --locked -p poker-web --target wasm32-unknown-unknown
