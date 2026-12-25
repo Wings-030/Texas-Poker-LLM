@@ -34,11 +34,7 @@ pub fn Home() -> Element {
         && c.rules.small_blind > 0
         && c.rules.big_blind > c.rules.small_blind
         && (2..=20).contains(&c.rules.hands_per_level);
-    let resume = app
-        .session
-        .read()
-        .game()
-        .is_some_and(|g| g.phase() != Phase::Finished);
+    let resume = app.session.read().can_resume();
     let heading = t(if quick {
         "建立快速牌桌"
     } else {

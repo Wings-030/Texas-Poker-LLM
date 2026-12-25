@@ -60,6 +60,9 @@ impl Room {
             return;
         }
         if page == Page::Game {
+            if !self.session.peek().can_resume() {
+                return;
+            }
             self.send(Command::Resume)
         } else if *self.page.peek() == Page::Game {
             self.send(Command::Suspend)
@@ -213,7 +216,7 @@ pub fn PokerApp() -> Element {
     let t = move |s: &'static str| tr(en, s);
     app.io().language(en);
     let page = *app.page.read();
-    let ready = app.session.read().game().is_some();
+    let ready = app.session.read().can_resume();
     let css = include_str!("../styles.css");
     let anim = if p.animation { "animations" } else { "" };
     rsx! {

@@ -174,3 +174,50 @@ fn save_retry() {
     q.finish(newest, Ok(()));
     assert!(q.begin().is_none())
 }
+
+#[test]
+fn settled_games_resume_only_after_a_split_in_blind_all_ins() {
+    for (stack, swap_hands) in [(400, false), (0, true), (200, false)] {
+        let mut s = begin();
+        let mut cfg = s.data().active_game.as_ref().unwrap().config.clone();
+        cfg.starting_chips = 200;
+        cfg.rules.small_blind = 200;
+        cfg.rules.big_blind = 400;
+        let mut deck = standard();
+        // A straight flush on the board ties. Replace the ten with a heart
+        // to let the higher spade in hand win instead.
+        if stack != 200 {
+            deck.swap(8, 13);
+        }
+        if swap_hands {
+            deck.swap(2, 3);
+        }
+        tick(&mut s, Command::Start(cfg, "forced".into(), deck));
+        assert_eq!(s.game().unwrap().players()[0].chips, stack);
+        tick(&mut s, Command::Suspend);
+        let data = SaveDataV1::decode(&s.data().encode().unwrap()).unwrap();
+        let loaded = GameSession::load(data.clone()).unwrap();
+        let mut imported = begin();
+        tick(&mut imported, Command::Import(Box::new(data)));
+        for mut restored in [s, loaded, imported] {
+            assert_eq!(restored.can_resume(), stack == 200);
+            assert_eq!(
+                restored.dispatch(Command::Resume, 3, || 0.5).is_ok(),
+                stack == 200
+            );
+            assert_eq!(restored.data().history.len(), 1);
+            assert_eq!(restored.data().statistics.hands, 1);
+        }
+    }
+}
+
+#[test]
+fn pending_hero_all_in_can_still_be_resumed() {
+    let mut s = begin();
+    tick(&mut s, Command::Human(Move::AllIn));
+    assert_eq!(s.game().unwrap().players()[0].chips, 0);
+    assert!(s.game().unwrap().result().is_none());
+    tick(&mut s, Command::Suspend);
+    tick(&mut s, Command::Resume);
+    assert_eq!(*s.runtime(), Runtime::Ready);
+}

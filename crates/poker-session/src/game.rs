@@ -65,6 +65,9 @@ impl GameSession {
     pub fn game(&self) -> Option<&GameState> {
         self.game.as_ref()
     }
+    pub fn can_resume(&self) -> bool {
+        self.game().is_some_and(|g| !g.is_finished())
+    }
     pub fn runtime(&self) -> &Runtime {
         &self.runtime
     }
@@ -187,7 +190,7 @@ impl GameSession {
                 self.apply(g, cfg, true, now, &mut out)?;
                 self.data.statistics.started(mode);
             }
-            Resume if self.runtime == Runtime::Suspended => {
+            Resume if self.runtime == Runtime::Suspended && self.can_resume() => {
                 self.generation += 1;
                 self.ready()
             }

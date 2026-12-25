@@ -68,12 +68,19 @@ impl GameState {
         s.deal()?;
         Ok(s)
     }
+    /// Empty stacks are only terminal after all side pots have been awarded.
+    pub fn is_finished(&self) -> bool {
+        self.phase == Phase::Finished
+            || (self.result.is_some()
+                && (self.players[0].chips == 0
+                    || self.players.iter().filter(|p| p.chips > 0).count() < 2))
+    }
     pub fn next_hand(&self, cards: Vec<Card>) -> Result<Self> {
         if self.phase != Phase::Showdown {
             return Err(Error::Phase);
         }
         let mut s = self.clone();
-        if s.players[0].chips == 0 || s.players.iter().filter(|p| p.chips > 0).count() < 2 {
+        if s.is_finished() {
             s.phase = Phase::Finished;
             return Ok(s);
         }

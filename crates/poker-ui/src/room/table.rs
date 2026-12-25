@@ -457,6 +457,7 @@ pub fn Table() -> Element {
         let gen = state.generation();
         let auto = state.data().settings.auto_next_hand
             && g.phase() == Phase::Showdown
+            && !g.is_finished()
             && *state.runtime() == Runtime::WaitingForNextHand;
         let ask = *state.runtime() == Runtime::Ready && g.current_seat() != 0;
         if !auto && !ask {
@@ -490,9 +491,7 @@ pub fn Table() -> Element {
     let gen = state.generation();
     let prefs = &state.data().settings;
     let cfg = state.data().active_game.as_ref().unwrap().config.clone();
-    let done = g.phase() == Phase::Finished
-        || g.players()[0].chips == 0
-        || g.players().iter().filter(|p| p.chips > 0).count() < 2;
+    let done = g.is_finished();
     let side = build_pots(g.players())
         .unwrap_or_default()
         .into_iter()
