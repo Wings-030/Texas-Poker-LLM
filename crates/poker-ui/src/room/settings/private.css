@@ -1,0 +1,196 @@
+/* Shared private-room palette and typography, also used when opened mid-hand. */
+.private-room .preferences-backdrop {
+  background:rgba(9,5,2,.63);
+  backdrop-filter:blur(5px);
+}
+.private-room .preferences {
+  --gold-bright:#f0d29e;
+  --panel-edge:#cfb38747;
+  --well:#101512;
+  --gutter:clamp(20px,2.45vw,36px);
+  display:grid;
+  grid-template-columns:clamp(232px,22vw,264px) minmax(0,1fr);
+  grid-template-rows:76px minmax(0,1fr) 78px;
+  grid-template-areas:"rail heading" "rail page" "rail actions";
+  width:min(1120px,100%);
+  height:min(780px,calc(100dvh - 48px));
+  background:radial-gradient(ellipse at 15% 0,#322b21,transparent 58%),linear-gradient(125deg,#22231d,#181d19);
+  border:1px solid #c6a06788;
+  border-radius:12px;
+  color:var(--ivory);
+  font-size:16px;
+  box-shadow:0 22px 90px #020100bf,inset 0 1px #fff0c80f;
+}
+.private-room .prefs-head {
+  grid-area:heading;
+  padding-inline:var(--gutter);
+  border:0;
+  gap:20px;
+}
+.private-room .prefs-head h2 {
+  font:500 26px/1.35 var(--serif);
+  letter-spacing:.07em;
+}
+.private-room .prefs-head::after {
+  content:"";
+  flex:1;
+  height:1px;
+  background:linear-gradient(90deg,var(--panel-edge),#cfb38714);
+}
+.private-room .prefs-head button {order:1;width:44px;height:44px;color:var(--muted)}
+.private-room .prefs-page {grid-area:page;padding:4px var(--gutter) 20px}
+.private-room .prefs-foot {
+  grid-area:actions;
+  padding-inline:var(--gutter);
+  background:linear-gradient(0deg,#110d0961,transparent);
+  border-color:var(--panel-edge);
+}
+.private-room .prefs-nav {
+  grid-area:rail;
+  position:relative;
+  isolation:isolate;
+  padding:32px 18px 0;
+  gap:8px;
+  background:radial-gradient(ellipse at 10% 5%,#372719,transparent 55%),#170f0b;
+  border-color:var(--panel-edge);
+}
+.private-room .prefs-brand {padding:0 12px 22px}
+.prefs-brand .club-brand {gap:10px;color:var(--gold);font-size:12px;letter-spacing:.17em;white-space:nowrap}
+.prefs-brand strong {display:block;margin-top:14px;font:500 32px/1.3 var(--serif);letter-spacing:.09em}
+.private-room .prefs-nav button {
+  flex:none;
+  font:500 17px/1.35 var(--serif);
+  gap:14px;
+  min-height:50px;
+  border-radius:7px;
+  padding:10px 15px;
+}
+.private-room .prefs-nav button svg {width:21px;stroke-width:1.4}
+.private-room .prefs-nav button[aria-pressed=true] {
+  color:var(--gold-bright);
+  border-color:#c7a47099;
+  background:linear-gradient(110deg,#51391f,#302419);
+}
+.private-room .prefs-nav button[aria-pressed=true]::after {
+  content:"";margin-left:auto;width:6px;height:6px;flex:none;transform:rotate(45deg);background:var(--gold);
+}
+.private-room .prefs-nav button:hover:not(:disabled) {color:var(--gold-bright);border-color:var(--line-strong)}
+.prefs-scene {
+  position:relative;
+  flex:1;
+  margin:0 -18px;
+  overflow:hidden;
+  pointer-events:none;
+  background:url("/art/private-room/lobby.webp") 86% center / cover;
+  mask-image:linear-gradient(transparent,#000 33%);
+}
+.prefs-scene:has(.club-actor) {
+  background:linear-gradient(#170f0b55,#0c080644),url("/art/private-room/room.webp") center / cover;
+}
+.prefs-scene .club-actor {
+  position:absolute;
+  bottom:6%;
+  left:50%;
+  transform:translateX(-50%);
+  width:min(114%,32dvh);
+  filter:drop-shadow(1px 12px 12px #100904c9);
+}
+.prefs-scene:has(.club-actor)::after {
+  content:"";
+  position:absolute;
+  inset:94% -12% -20%;
+  border-radius:50% 50% 0 0;
+  background:url("/art/private-room/felt.svg"),var(--felt);
+  box-shadow:0 -2px #21140d,0 -6px #4a3327,0 -7px #a6885c,0 -9px #231911;
+}
+.private-room .preferences h3 {font:500 18px/1.4 var(--serif);color:var(--gold)}
+.private-room .preferences :is(small,.muted,.api-head span) {font-size:14px;color:var(--muted)}
+.private-room .preferences .pref-line {min-height:56px;padding:8px 0;cursor:pointer}
+.private-room .preferences .pref-line small {margin:0;line-height:1.4}
+.private-room .preferences input[type=checkbox] {background:#3c3830;border-color:#bdab8e70;width:42px;height:24px}
+.private-room .preferences input[type=checkbox]::after {background:var(--text-soft);width:16px;height:16px}
+.private-room .preferences input[type=checkbox]:checked {background:linear-gradient(145deg,#fff0d3,#d4ae78)}
+.private-room .preferences input[type=checkbox]:checked::after {background:#2a1e14;transform:translateX(18px)}
+.private-room .preferences :is(select,textarea,input:not([type=checkbox])) {
+  color:var(--ivory);
+  background:var(--well);
+  border-color:var(--panel-edge);
+  border-radius:7px;
+  box-shadow:inset 0 2px 5px #08060438;
+  font-size:16px;
+}
+.private-room .preferences :is(select,textarea,input:not([type=checkbox])):focus-visible {border-color:var(--gold)}
+.private-room .preferences :is(.plain,.primary) {
+  border-radius:7px;
+  min-height:44px;
+  padding:9px 20px;
+  font:500 16px/1.4 var(--serif);
+}
+.private-room .preferences .plain {border-color:#d6ba854f;color:var(--ivory);background:#19191370}
+.private-room .preferences .plain:hover:not(:disabled) {border-color:var(--gold);color:var(--gold)}
+.private-room .prefs-foot .primary {
+  color:#23170d;
+  background:linear-gradient(155deg,#fff0d3,#d4ae78);
+  font-size:17px;
+  font-weight:600;
+}
+.private-room .prefs-foot .primary i {margin-left:18px;font:20px Georgia,serif}
+.private-room .preferences .link-btn {font-size:14px}
+.private-room .roster {gap:8px}
+.private-room .roster button {
+  position:relative;
+  min-width:0;
+  padding:3px 0 7px;
+  overflow:hidden;
+  gap:0;
+  background:radial-gradient(ellipse at 50% 55%,#47382a,#151612 78%);
+  border:1px solid var(--line);
+  border-radius:7px;
+  font:500 15px/1.5 var(--serif);
+}
+.private-room .roster .club-actor {width:100%;pointer-events:none}
+.private-room .roster button:hover {border-color:var(--gold)}
+.private-room .roster button[aria-pressed=true] {
+  background:radial-gradient(ellipse at 50% 46%,#a37c44,#48351f 76%);
+  border-color:var(--gold);
+  color:var(--gold-bright);
+  box-shadow:0 0 0 1px #231709,inset 0 0 0 2px #2119115e;
+}
+.private-room .role-summary strong {font:500 23px/1.4 var(--serif)}
+.private-room .role-summary label {min-height:44px;font-size:15px;cursor:pointer}
+.private-room .preferences:lang(en) {--serif:Georgia,"Liberation Serif",serif}
+.private-room .preferences:lang(en) :is(h2,.prefs-brand strong) {letter-spacing:.015em}
+@media (max-height:660px) {
+  .private-room .prefs-nav {padding-top:16px}
+  .private-room .prefs-brand {padding-bottom:10px}
+  .prefs-brand strong {font-size:26px;margin-top:6px}
+  .private-room .prefs-nav button {min-height:44px}
+}
+@media (max-width:920px),(max-height:540px) {
+  .private-room .preferences {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:56px auto minmax(0,1fr) 66px;
+    grid-template-areas:"heading" "rail" "page" "actions";
+  }
+  .private-room .prefs-nav {
+    flex-direction:row;gap:4px;padding:6px 12px;
+    border:0;border-block:1px solid var(--line);background:#100c0877;
+  }
+  .private-room .prefs-nav button {flex:1;justify-content:center;min-height:44px;padding:6px 8px;white-space:nowrap;font-size:15px;gap:8px}
+  .prefs-brand,.prefs-scene,.private-room .prefs-nav button[aria-pressed=true]::after {display:none}
+  .private-room .prefs-page {padding-top:16px}
+  .private-room .prefs-head h2 {font-size:22px}
+}
+@media (max-width:640px) {
+  .private-room .preferences {--gutter:16px}
+  .private-room .prefs-nav {padding:4px;gap:2px}
+  .private-room .prefs-nav button {font-size:14px;padding:6px 4px}
+  .private-room .prefs-nav svg {display:none}
+  .private-room .roster {grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .private-room .roster button {flex-direction:column;flex-wrap:nowrap;font-size:14px;padding:0 0 4px}
+  .private-room .roster .club-actor {width:min(88%,68px)}
+  .private-room .prefs-foot .primary i {display:none}
+}
+@media (max-width:600px) {
+  .private-room .preferences {height:100dvh;border:0;border-radius:0}
+}

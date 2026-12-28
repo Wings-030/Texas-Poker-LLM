@@ -184,7 +184,11 @@ pub fn PokerApp() -> Element {
     let ready = app.session.read().can_resume();
     let css = include_str!("../styles.css");
     let private_css = if PRIVATE {
-        concat!(include_str!("private.css"), include_str!("club/table.css"))
+        concat!(
+            include_str!("private.css"),
+            include_str!("club/table.css"),
+            include_str!("settings/private.css")
+        )
     } else {
         ""
     };

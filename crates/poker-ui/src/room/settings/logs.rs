@@ -35,7 +35,9 @@ pub(super) fn Logs() -> Element {
     rsx! {
         div { class: "ai-settings-panel",
             div { class: "log-toolbar",
-                h3 { "{t(\"调试与日志\")}" }
+                if !PRIVATE {
+                    h3 { "{t(\"调试与日志\")}" }
+                }
                 button { class: "link-btn", onclick: move |_| refresh(false), "{t(\"刷新列表\")}" }
                 button {
                     class: "link-btn negative",
@@ -53,7 +55,12 @@ pub(super) fn Logs() -> Element {
                 }
             }
             if rows.read().is_empty() && content.read().is_empty() {
-                p { "{t(\"暂无 AI 请求日志\")}" }
+                div { class: "empty-logs",
+                    if PRIVATE {
+                        span { aria_hidden: "true", "♤" }
+                    }
+                    p { "{t(\"暂无 AI 请求日志\")}" }
+                }
             }
             div { class: "log-feed",
                 for r in rows() {

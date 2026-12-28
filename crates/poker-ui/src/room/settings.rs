@@ -27,6 +27,7 @@ pub(super) fn SettingsModal(initial: Tab) -> Element {
     let t = move |s: &'static str| tr(en, s);
     let mut tab = use_signal(|| initial);
     let prefs = use_signal(|| app.prefs());
+    let title = TABS.iter().find(|(id, ..)| *id == tab()).unwrap().1;
     let selected = use_signal(|| 0usize);
     let api = use_signal(Draft::default);
     let saving = api.read().busy == Some(Operation::Save);
@@ -48,17 +49,34 @@ pub(super) fn SettingsModal(initial: Tab) -> Element {
                     }
                 },
                 div { class: "prefs-head",
-                    h2 { "{t(\"偏好设置\")}" }
+                    h2 {
+                        if PRIVATE {
+                            "{t(title)}"
+                        } else {
+                            "{t(\"偏好设置\")}"
+                        }
+                    }
                     button {
                         class: "icon-button",
-                        onmounted: move |e| async move { let _ = e.set_focus(true).await; },
+                        onmounted: move |e| async move {
+                            let _ = e.set_focus(true).await;
+                        },
                         aria_label: t("关闭"),
                         disabled: saving,
                         onclick: close,
                         "×"
                     }
                 }
-                nav { class: "prefs-nav",
+                nav { class: "prefs-nav", aria_label: t("偏好设置"),
+                    if PRIVATE {
+                        div { class: "prefs-brand",
+                            div { class: "club-brand",
+                                span { "♤" }
+                                "TEXAS HOLD’EM LLM"
+                            }
+                            strong { "{t(\"偏好设置\")}" }
+                        }
+                    }
                     for (id, label, path) in TABS {
                         button {
                             aria_pressed: tab() == id,
@@ -81,8 +99,18 @@ pub(super) fn SettingsModal(initial: Tab) -> Element {
                             "{t(label)}"
                         }
                     }
+                    if PRIVATE {
+                        div { class: "prefs-scene", aria_hidden: "true",
+                            if tab() == Tab::Roles {
+                                CharacterPortrait { selected }
+                            }
+                        }
+                    }
                 }
-                div { class: "prefs-page", inert: saving.then_some(""), key: "{tab():?}",
+                div {
+                    class: "prefs-page",
+                    inert: saving.then_some(""),
+                    key: "{tab():?}",
                     match tab() {
                         Tab::Table => rsx! {
                             General { prefs }
@@ -111,11 +139,23 @@ pub(super) fn SettingsModal(initial: Tab) -> Element {
                             "…"
                         } else {
                             "{t(\"保存更改\")}"
+                            if PRIVATE {
+                                i { aria_hidden: "true", "→" }
+                            }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+#[component]
+fn CharacterPortrait(selected: Signal<usize>) -> Element {
+    let bots = use_hook(|| Rc::new(characters().unwrap()));
+    let code = bots[selected()].code.clone();
+    rsx! {
+        club::Actor { key: "{code}", code }
     }
 }
 
@@ -232,7 +272,11 @@ fn Roles(mut prefs: Signal<Preferences>, mut selected: Signal<usize>) -> Element
                 button {
                     aria_pressed: i == index,
                     onclick: move |_| selected.set(i),
-                    {avatar(&b.code, "role-icon")}
+                    if PRIVATE {
+                        club::Actor { code: b.code.clone() }
+                    } else {
+                        {avatar(&b.code, "role-icon")}
+                    }
                     "{tr(en,&b.name)}"
                 }
             }
@@ -305,27 +349,29 @@ fn Roles(mut prefs: Signal<Preferences>, mut selected: Signal<usize>) -> Element
                             );
                             let count = value.encode_utf16().count();
                             rsx! {
-                                div { class: "prompt-head",
-                                    label { r#for: "prompt-{i}", "{t(label)}" }
-                                    small { "{count} / 12000" }
-                                    button {
-                                        class: "link-btn",
-                                        disabled: value == original,
-                                        onclick: move |_| update(original.clone()),
-                                        if i == 2 {
-                                            "{t(\"清空\")}"
-                                        } else {
-                                            "{t(\"恢复默认\")}"
+                                div { class: "prompt-field",
+                                    div { class: "prompt-head",
+                                        label { r#for: "prompt-{i}", "{t(label)}" }
+                                        small { "{count} / 12000" }
+                                        button {
+                                            class: "link-btn",
+                                            disabled: value == original,
+                                            onclick: move |_| update(original.clone()),
+                                            if i == 2 {
+                                                "{t(\"清空\")}"
+                                            } else {
+                                                "{t(\"恢复默认\")}"
+                                            }
                                         }
                                     }
-                                }
-                                textarea {
-                                    id: "prompt-{i}",
-                                    maxlength: 12000,
-                                    rows: 3,
-                                    placeholder: t(placeholder),
-                                    value: "{value}",
-                                    oninput: move |e| update(e.value()),
+                                    textarea {
+                                        id: "prompt-{i}",
+                                        maxlength: 12000,
+                                        rows: 3,
+                                        placeholder: t(placeholder),
+                                        value: "{value}",
+                                        oninput: move |e| update(e.value()),
+                                    }
                                 }
                             }
                         }

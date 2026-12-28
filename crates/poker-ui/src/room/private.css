@@ -65,16 +65,16 @@
 .private-room :is(.setup-intro h2,.section-heading h2,.page-heading h1,.modal h2) {
   color:var(--ivory);font-family:var(--serif);font-weight:500;
 }
-.private-room :is(.mode-tabs button,.ai-player-grid button,.history-list button,.toggle-row,.character-ai-card,.settings-tabs button) {
+.private-room :is(.mode-tabs button,.ai-player-grid button,.history-list button) {
   background:#131714;border:1px solid var(--line);color:var(--text-soft);
 }
-.private-room :is(.mode-tabs,.ai-player-grid,.history-list,.settings-tabs) :is(button.selected,button.active) {
+.private-room :is(.mode-tabs,.ai-player-grid,.history-list) :is(button.selected,button.active) {
   background:linear-gradient(115deg,#4a3d29,#27241d);border-color:#c7a470a6;color:#ffebc8;
 }
 .private-room :is(.ai-player-grid,.mode-tabs,.history-list) button:hover {border-color:var(--gold)}
 .private-room :is(.ai-player-grid button strong,.history-list button strong,.form-grid label) {font-size:14px}
 .private-room :is(.ai-player-grid button small,.history-list small,.metric-card span,.replay-stacks span,.mode-tabs button small) {font-size:12px}
-.private-room :is(.settings-actions,.settings-tabs,.replay-controls,.filter-tabs) button {min-height:44px}
+.private-room :is(.settings-actions,.replay-controls,.filter-tabs) button {min-height:44px}
 .private-room .home-page .game-setup {padding-top:18px}
 .private-room .setup-card .ai-player-grid button {padding-left:46%;min-height:102px;overflow:hidden}
 .ai-player-grid .club-actor {position:absolute;bottom:0;left:1%;width:44%}
