@@ -65,6 +65,7 @@
   border-radius:7px;
   padding:10px 15px;
 }
+.prefs-nav .short-tab {display:none}
 .private-room .prefs-nav button svg {width:21px;stroke-width:1.4}
 .private-room .prefs-nav button[aria-pressed=true] {
   color:var(--gold-bright);
@@ -78,6 +79,7 @@
 .prefs-scene {
   position:relative;
   flex:1;
+  container-type:size;
   margin:0 -18px;
   overflow:hidden;
   pointer-events:none;
@@ -89,10 +91,11 @@
 }
 .prefs-scene .club-actor {
   position:absolute;
-  bottom:6%;
+  bottom:2%;
   left:50%;
   transform:translateX(-50%);
   width:min(114%,32dvh);
+  width:min(114%,94cqh);
   filter:drop-shadow(1px 12px 12px #100904c9);
 }
 .prefs-scene:has(.club-actor)::after {
@@ -185,14 +188,27 @@
   .private-room .preferences {--gutter:16px}
   .private-room .prefs-nav {padding:4px;gap:2px}
   .private-room .prefs-nav button {font-size:14px;padding:6px 4px}
-  .private-room .prefs-nav svg {display:none}
+  .private-room .prefs-nav svg,.prefs-nav .full-tab {display:none}
+  .prefs-nav .short-tab {display:inline}
   .private-room .roster {grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
   .private-room .roster button {flex-direction:column;flex-wrap:nowrap;font-size:14px;padding:0 0 4px}
   .private-room .roster .club-actor {width:min(88%,68px)}
   .private-room .prefs-foot .primary i {display:none}
 }
 @media (max-width:600px) {
-  .private-room .preferences {height:100dvh;border:0;border-radius:0}
+  .private-room .preferences {height:100dvh;border:0;border-radius:0;padding-bottom:env(safe-area-inset-bottom)}
+  .private-room .prefs-foot {gap:8px}
+  .private-room .prefs-foot:has(span) {flex-wrap:wrap;justify-content:center;align-content:center}
+  .private-room .prefs-foot span {width:100%;text-align:center;margin:0}
+  .private-room .preferences:has(.prefs-foot span) {grid-template-rows:56px auto minmax(0,1fr) 100px}
+  .private-room .preferences :is(.plain,.primary) {padding-inline:12px}
+  .private-room .role-summary {display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .private-room .role-summary strong {overflow-wrap:anywhere}
+  .private-room .role-summary .link-btn {grid-row:2;grid-column:1/-1;justify-self:start;padding:4px 0;min-height:36px}
+  .private-room .role-summary label {grid-row:1;grid-column:2}
+  .private-room .prompt-head {flex-wrap:wrap;gap:4px}
+  .private-room .log-toolbar {flex-wrap:wrap;gap:8px}
+  .private-room .log-toolbar h3 {flex:auto;min-width:max-content}
 }
 
 /* Character editor */
@@ -278,4 +294,25 @@
   .private-room .prompt-field textarea {min-height:92px}
   .private-room .connection summary small {display:none}
   .private-room .role-summary {gap:6px}
+}
+
+/* Keep the entire endpoint and model name readable on a phone. */
+@media (max-width:520px) {
+  .private-room .connection {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}
+  .private-room .connection > :is(.pair,small,details,button),
+  .private-room .model-select label,.private-room .test-line small {grid-column:1/-1}
+  .private-room .model-select,.private-room .test-line {display:contents}
+  .private-room .connection .plain {white-space:normal;margin-top:14px;padding-inline:5px}
+  .private-room .test-line small {margin:12px 0 16px}
+  .private-room .connection > button {justify-self:start}
+  .private-room .api-head {gap:8px;margin-bottom:16px}
+  .private-room .prefs-nav button {flex:auto}
+  .private-room .prefs-page {overscroll-behavior:contain}
+}
+@media (max-height:480px) {
+  .private-room .preferences-backdrop {padding:0}
+  .private-room .preferences {height:100dvh;grid-template-rows:48px auto minmax(0,1fr) 52px;border-radius:0}
+  .private-room .prefs-nav {padding-block:2px}
+  .private-room .prefs-nav button {min-height:40px}
+  .private-room .prefs-page {padding-block:8px}
 }

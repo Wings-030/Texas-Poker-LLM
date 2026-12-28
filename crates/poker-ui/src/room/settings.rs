@@ -80,6 +80,7 @@ pub(super) fn SettingsModal(initial: Tab) -> Element {
                     for (id, label, path) in TABS {
                         button {
                             aria_pressed: tab() == id,
+                            aria_label: t(label),
                             disabled: api.read().busy.is_some(),
                             onclick: move |_| {
                                 tab.set(id);
@@ -96,7 +97,19 @@ pub(super) fn SettingsModal(initial: Tab) -> Element {
                                 stroke_linejoin: "round",
                                 path { d: path }
                             }
-                            "{t(label)}"
+                            if PRIVATE && en {
+                                span { class: "full-tab", "{t(label)}" }
+                                span { class: "short-tab",
+                                    match id {
+                                        Tab::Table => "Table",
+                                        Tab::Roles => "Characters",
+                                        Tab::Api => "API",
+                                        Tab::Logs => "Logs",
+                                    }
+                                }
+                            } else {
+                                "{t(label)}"
+                            }
                         }
                     }
                     if PRIVATE {
