@@ -289,6 +289,16 @@ fn Roles(mut prefs: Signal<Preferences>, mut selected: Signal<usize>) -> Element
                     onclick: move |_| {
                         preview.toggle();
                     },
+                    if PRIVATE {
+                        svg { view_box: "0 0 24 24", "aria-hidden": "true",
+                            if preview() {
+                                path { d: "M4 16 17 3l4 4-13 13-5 1zM14 6l4 4" }
+                            } else {
+                                path { d: "M2 12q10-15 20 0-10 15-20 0z" }
+                                circle { cx: "12", cy: "12", r: "3" }
+                            }
+                        }
+                    }
                     if preview() {
                         "{t(\"返回编辑\")}"
                     } else {
@@ -311,7 +321,7 @@ fn Roles(mut prefs: Signal<Preferences>, mut selected: Signal<usize>) -> Element
             }
             if preview() {
                 p { class: "muted", "{t(\"预览不包含实时牌局数据。\")}" }
-                pre { "{system}" }
+                pre { class: "system-preview", "{system}" }
             } else {
                 fieldset { disabled: !current.use_model,
                     for (i, label, placeholder, value, original) in [
@@ -356,6 +366,7 @@ fn Roles(mut prefs: Signal<Preferences>, mut selected: Signal<usize>) -> Element
                                         button {
                                             class: "link-btn",
                                             disabled: value == original,
+                                            title: format!("{} · {}", t(label), if i == 2 { t("清空") } else { t("恢复默认") }),
                                             onclick: move |_| update(original.clone()),
                                             if i == 2 {
                                                 "{t(\"清空\")}"

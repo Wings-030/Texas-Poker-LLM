@@ -35,7 +35,16 @@ pub(super) fn Logs() -> Element {
     rsx! {
         div { class: "ai-settings-panel",
             div { class: "log-toolbar",
-                if !PRIVATE {
+                if PRIVATE {
+                    h3 {
+                        if en {
+                            "Requests"
+                        } else {
+                            "请求记录"
+                        }
+                        small { "{rows.read().len()}" }
+                    }
+                } else {
                     h3 { "{t(\"调试与日志\")}" }
                 }
                 button { class: "link-btn", onclick: move |_| refresh(false), "{t(\"刷新列表\")}" }
@@ -60,12 +69,34 @@ pub(super) fn Logs() -> Element {
                         span { aria_hidden: "true", "♤" }
                     }
                     p { "{t(\"暂无 AI 请求日志\")}" }
+                    if PRIVATE {
+                        small {
+                            if en {
+                                "Connection tests and model decisions appear here."
+                            } else {
+                                "测试连接或使用大模型对局后，可在这里查看请求详情。"
+                            }
+                        }
+                    }
                 }
             }
             div { class: "log-feed",
                 for r in rows() {
                     {
                         let id = r.id.clone();
+                        let status = match (en, r.status.as_str()) {
+                            (false, "success") => "成功",
+                            (false, "failed") => "失败",
+                            (false, "fallback") => "已回退",
+                            (false, "cancelled") => "已取消",
+                            (_, status) => status,
+                        };
+                        let name = if !en && r.character == "Connection Test" {
+                            "连接测试"
+                        } else {
+                            tr(en, &r.character)
+                        };
+                        let timestamp = r.timestamp.replace('T', " ");
                         rsx! {
                             div { class: "log-entry",
                                 button {
@@ -89,12 +120,14 @@ pub(super) fn Logs() -> Element {
                                             }
                                         });
                                     },
-                                    "{r.character} · {r.model}"
-                                    small { "{r.timestamp} · {r.status} · {r.duration_ms} ms" }
+                                    "{name} · {r.model}"
+                                    small {
+                                        span { class: if r.status == "success" { "positive" } else { "negative" }, "{status}" }
+                                        " · {r.duration_ms} ms · {timestamp}"
+                                    }
                                 }
                                 button {
                                     class: "link-btn",
-
                                     onclick: move |_| {
                                         let task = app.io().request(Api::Download(r.id.clone()));
                                         spawn(async move {

@@ -274,7 +274,11 @@ pub(super) fn Connection(
             fieldset { class: "connection", disabled: d.busy.is_some(),
                 div { class: "pair",
                     label {
-                        "API Base URL"
+                        if en {
+                            "API Base URL"
+                        } else {
+                            "接口地址 · Base URL"
+                        }
                         input {
                             id: "field-apiBaseUrl",
                             placeholder: "https://api.example.com/v1",
@@ -283,7 +287,11 @@ pub(super) fn Connection(
                         }
                     }
                     label {
-                        "API Key"
+                        if en {
+                            "API Key"
+                        } else {
+                            "密钥 · API Key"
+                        }
                         input {
                             id: "field-apiKey",
                             r#type: "password",
@@ -342,7 +350,31 @@ pub(super) fn Connection(
                     .enumerate()
                 {
                     details {
-                        summary { "{t(title)}" }
+                        summary {
+                            span { "{t(title)}" }
+                            if PRIVATE {
+                                small {
+                                    match index {
+                                        0 => {
+                                            if en {
+                                                "Sampling, tokens and streaming"
+                                            } else {
+                                                "采样、输出长度与流式响应"
+                                            }
+                                        }
+                                        1 => if en { "Timeout and retry policy" } else { "超时时间与重试间隔" }
+                                        2 => if en { "Headers and JSON parameters" } else { "请求头与 JSON 参数" }
+                                        _ => {
+                                            if en {
+                                                "Retention and prompt logging"
+                                            } else {
+                                                "保留天数与提示词记录"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         div { class: "advanced",
                             for (key, label, min, max) in numbers.iter().copied() {
                                 label {

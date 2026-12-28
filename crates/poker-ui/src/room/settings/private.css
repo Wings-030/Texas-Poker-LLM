@@ -194,3 +194,88 @@
 @media (max-width:600px) {
   .private-room .preferences {height:100dvh;border:0;border-radius:0}
 }
+
+/* Character editor */
+.private-room .role-summary {
+  margin:14px 0 4px;
+  padding-bottom:8px;
+  border-bottom:1px solid var(--line);
+}
+.private-room .role-summary .link-btn {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:8px;
+}
+.role-summary svg {width:18px;height:18px;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;fill:none}
+.private-room .role-editor fieldset {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  column-gap:20px;
+}
+.private-room .prompt-field:last-of-type {grid-column:1/-1}
+.private-room .prompt-head {gap:8px;margin:6px 0 4px;min-height:38px}
+.private-room .prompt-head label {font:500 17px/1.4 var(--serif)}
+.private-room .prompt-head small {font-size:14px;white-space:nowrap}
+.private-room .prompt-head .link-btn {padding:8px 0 8px 6px}
+.private-room .prompt-head .link-btn:disabled {opacity:.65}
+.private-room .prompt-field textarea {min-height:112px;line-height:1.6;padding:12px 14px}
+.private-room .prompt-field:last-of-type textarea {min-height:118px}
+.private-room .reset-role {grid-column:1/-1;justify-self:start;min-height:44px;margin:4px 0 0}
+.private-room .preferences :is(textarea,input)::placeholder {color:#a8a99c}
+.private-room .role-editor fieldset:disabled {opacity:.65}
+.private-room .system-preview,.private-room .log-output {
+  background:var(--well);
+  padding:16px;
+  border-radius:8px;
+  border:1px solid var(--panel-edge);
+  font-size:14px;
+  line-height:1.7;
+  max-height:clamp(240px,38dvh,380px);
+  overflow:auto;
+  scrollbar-width:thin;
+  scrollbar-color:#75684d transparent;
+}
+
+/* Connection and advanced sections */
+.private-room .api-head {margin:2px 0 22px}
+.private-room .api-head span {display:inline-flex;align-items:center;gap:8px}
+.private-room .api-head span:not(.positive)::before {
+  content:"";width:6px;height:6px;border-radius:50%;flex:none;
+  background:currentColor;box-shadow:0 0 0 4px #e5c38a14;
+}
+.private-room .connection label:not(.pref-line) {font-size:15px;gap:9px}
+.private-room .connection input:not([type=checkbox]) {height:46px}
+.private-room .connection .plain {min-height:46px}
+.private-room .test-line {gap:16px;margin:22px 0 28px}
+.private-room .test-line .plain {flex:none;color:var(--gold-bright);border-color:#bb985d94;background:#48392055}
+.private-room .connection summary {gap:14px;min-height:56px}
+.private-room .connection summary::before {order:2;margin:0 6px 0 0}
+.private-room .connection summary span {flex:1;color:var(--ivory)}
+.private-room .connection summary small {text-align:right}
+.private-room .connection summary:hover span,.private-room .connection details[open] summary span {color:var(--gold)}
+.private-room .connection details:last-of-type {border-bottom:1px solid var(--line)}
+.private-room .advanced {gap:16px 20px}
+.private-room .advanced textarea {font:14px/1.65 ui-monospace,monospace}
+.private-room .connection > .link-btn {min-height:44px;margin:6px 0}
+
+/* Request history */
+.private-room .log-toolbar h3 {display:flex;align-items:baseline;gap:10px}
+.private-room .log-toolbar .link-btn,.private-room .log-entry .link-btn {min-height:44px}
+.private-room .empty-logs {text-align:center;padding:clamp(40px,14vh,140px) 10px}
+.private-room .empty-logs span {font:52px Georgia,serif;color:var(--gold)}
+.private-room .empty-logs p {font:500 20px var(--serif);margin:12px 0}
+.private-room .log-feed {max-height:26dvh;scrollbar-color:#75684d transparent;scrollbar-width:thin}
+.private-room .log-feed:empty {display:none}
+.private-room .log-entry {padding-right:12px}
+.private-room .log-entry + .log-entry {border-top:1px solid var(--line)}
+.private-room .log-entry > button:first-child {padding:12px 14px;color:var(--ivory);border-left:2px solid transparent}
+.private-room .log-entry > button:first-child:hover {background:#eecf9d0a}
+.private-room .log-entry > button:first-child[aria-pressed=true] {background:#eecf9d0f;border-color:var(--gold);color:var(--gold)}
+.private-room .log-entry small {margin-top:5px}
+@media (max-width:720px) {
+  .private-room .role-editor fieldset {grid-template-columns:minmax(0,1fr)}
+  .private-room .prompt-field textarea {min-height:92px}
+  .private-room .connection summary small {display:none}
+  .private-room .role-summary {gap:6px}
+}
