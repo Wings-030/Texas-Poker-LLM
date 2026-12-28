@@ -20,25 +20,41 @@ fn defaults(mode: GameMode) -> TableConfig {
         ai_difficulty: "normal".into(),
     }
 }
-#[component]
-pub fn Home() -> Element {
-    let app = room();
-    let en = app.en();
-    let t = move |s: &'static str| tr(en, s);
-    let mut cfg = use_signal(|| defaults(GameMode::Quick));
-    let c = cfg();
-    let quick = c.rules.mode == GameMode::Quick;
-    let count = c.ai_player_ids.len();
-    let valid = count > 0
+fn valid_config(c: &TableConfig) -> bool {
+    !c.ai_player_ids.is_empty()
         && c.starting_chips >= 200
         && c.rules.small_blind > 0
         && c.rules.big_blind > c.rules.small_blind
-        && (2..=20).contains(&c.rules.hands_per_level);
-    let resume = app
-        .session
-        .read()
-        .game()
-        .is_some_and(|g| g.phase() != Phase::Finished);
+        && (2..=20).contains(&c.rules.hands_per_level)
+}
+#[component]
+pub fn Home() -> Element {
+    let mut app = room();
+    let en = app.en();
+    let t = move |s: &'static str| tr(en, s);
+    let quick_config = use_signal(|| defaults(GameMode::Quick));
+    let tournament = use_signal(|| defaults(GameMode::Tournament));
+    let mut mode = use_signal(|| GameMode::Quick);
+    let mut setup = use_signal(|| !PRIVATE);
+    let mut cfg = if mode() == GameMode::Quick {
+        quick_config
+    } else {
+        tournament
+    };
+    let c = cfg();
+    let quick = c.rules.mode == GameMode::Quick;
+    let count = c.ai_player_ids.len();
+    let valid = valid_config(&c);
+    let resume = app.session.read().can_resume();
+    let summary = app.session.read().game().map(|g| {
+        let mode = if g.tournament().is_some() {
+            t("锦标赛")
+        } else {
+            t("快速游戏")
+        };
+        let hand = t("第 {count} 手").replace("{count}", &g.hand_number().to_string());
+        format!("{mode}  ·  {hand}")
+    });
     let heading = t(if quick {
         "建立快速牌桌"
     } else {
@@ -46,8 +62,64 @@ pub fn Home() -> Element {
     });
     let badge = t(if quick { "现金模式" } else { "淘汰赛" });
     let seats = t("{count} 人牌桌").replace("{count}", &(count + 1).to_string());
+    if !setup() {
+        return rsx! {
+            main { class:"club-lobby",
+                private::Scene {}
+                div { class:"lobby-nav",
+                    div { class:"club-brand", span {"♤"} "TEXAS HOLD’EM LLM" }
+                    h1 { "{t(\"德州扑克\")}" }
+                    if resume {
+                        if let Some(info)=summary {small {class:"club-resume","{info}"}}
+                        button { class:"primary", onclick:move |_|app.open(Page::Game),
+                            "{t(\"继续上次牌局\")}" span {"→"}
+                        }
+                        button { onclick:move |_|{mode.set(GameMode::Quick);setup.set(true);},
+                            if en {"New game"} else {"新开牌局"}
+                        }
+                    } else {
+                        button { class:"primary",onclick:move |_|{
+                            let draft=quick_config();
+                            if valid_config(&draft) {app.start(draft)} else {mode.set(GameMode::Quick);setup.set(true)}
+                        },
+                            if en {"Quick seat"} else {"快速入座"} span {"→"}
+                        }
+                    }
+                    button {onclick:move |_|{mode.set(GameMode::Tournament);setup.set(true);},
+                        svg {
+                            view_box: "0 0 24 24", "aria-hidden": "true",
+                            path { d: "M6 3h12v5a6 6 0 0 1-12 0ZM6 5H2v2a5 5 0 0 0 6 5m10-7h4v2a5 5 0 0 1-6 5m-4 2v6m-5 1h10" }
+                        }
+                        "{t(\"锦标赛\")}"
+                    }
+                    button {onclick:move |_|{mode.set(GameMode::Quick);setup.set(true);},
+                        svg {
+                            view_box: "0 0 24 24", "aria-hidden": "true",
+                            path { d: "M2 5h3m4 0h13M2 12h12m4 0h4M2 19h5m4 0h11M9 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm9 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm-7 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z" }
+                        }
+                        "{t(\"牌桌设置\")}"
+                    }
+                    button {onclick:move |_|app.open(Page::Replay),
+                        svg {
+                            view_box: "0 0 24 24", "aria-hidden": "true",
+                            path { d: "M2 10a10 10 0 1 1 4 10M2 5v6h6m4-4v6l4 2" }
+                        }
+                        "{t(\"历史复盘\")}"
+                    }
+                    footer {
+                        button {onclick:move |_|app.update(|p|p.language=if en {"zh"}else{"en"}.into()), "中 / EN"}
+                        button {onclick:move |_|app.open(Page::Stats),"{t(\"统计\")}"}
+                        button {onclick:move |_|app.modal.set(Some(settings::Tab::Table)),"{t(\"偏好设置\")}"}
+                    }
+                }
+            }
+        };
+    }
     rsx! {
         main { class: "home-page",
+            if PRIVATE {
+                button { class:"club-back", onclick:move |_|setup.set(false), "←  {t(\"主页\")}" }
+            } else {
             section { class: "hero-section",
                 img { class: "hero-art", src: "/art/poker-room.png", alt: "" }
                 div { class: "hero-copy",
@@ -82,6 +154,7 @@ pub fn Home() -> Element {
                     span { "PLAY YOUR OWN HAND." }
                 }
             }
+            }
             section { class: "game-setup",
                 aside { class: "setup-sidebar",
                     div { class: "setup-intro",
@@ -97,7 +170,7 @@ pub fn Home() -> Element {
                         {
                             button {
                                 class: if m == c.rules.mode { "selected" } else { "" },
-                                onclick: move |_| cfg.set(defaults(m)),
+                                onclick: move |_| mode.set(m),
                                 i { "{icon}" }
                                 span { "{t(label)}" }
                                 small { "{t(desc)}" }
@@ -213,7 +286,7 @@ pub fn Home() -> Element {
                                                 }
                                                 x.player_count = x.ai_player_ids.len() + 1;
                                             },
-                                            {avatar(&bot.code, "ai-avatar")}
+                                            if PRIVATE {club::Actor{code:bot.code.clone()}}else{{avatar(&bot.code, "ai-avatar")}}
                                             strong { "{name}" }
                                             small {
                                                 if selected {
@@ -235,9 +308,11 @@ pub fn Home() -> Element {
                             }
                         }
                     }
-                    details { class: "home-character-ai",
-                        summary { "{t(\"角色 AI\")}" }
-                        {settings::roles(false)}
+                    button {
+                        class: "open-roles",
+                        onclick: move |_| app.modal.set(Some(settings::Tab::Roles)),
+                        {t("角色与提示词")}
+                        span { "→" }
                     }
                     if !valid {
                         p { class: "picker-error",

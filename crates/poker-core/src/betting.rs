@@ -101,6 +101,7 @@ impl GameState {
             timestamp: time,
             label,
         };
+        self.events.push(HandEvent::Action(action.clone()));
         self.actions.push(action.clone());
         self.snapshot(text, Some(action));
         self.verify()

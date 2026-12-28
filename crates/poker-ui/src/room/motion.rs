@@ -1,12 +1,12 @@
 use super::*;
 use crate::animation::{measure_layout, AnchorKey as Key, FlyingChip};
-use std::collections::{BTreeSet, HashMap};
-type Bets = BTreeSet<String>;
+use std::collections::HashMap;
 #[derive(Clone, Copy)]
 pub(super) struct Motion {
     anchors: Signal<HashMap<Key, Rc<MountedData>>>,
     pub(super) visible: Signal<usize>,
     items: Signal<Vec<FlyingItem>>,
+    pub(super) gesture: Signal<Option<(String, Cue)>>,
 }
 struct FlyingItem {
     style: String,
@@ -18,6 +18,7 @@ pub(super) fn use_motion() -> Motion {
         anchors: use_signal(HashMap::new),
         visible: use_signal(|| 5),
         items: use_signal(Vec::new),
+        gesture: use_signal(|| None),
     }
 }
 impl Motion {
@@ -26,38 +27,19 @@ impl Motion {
     }
     pub(super) fn clear(mut self) {
         self.visible.set(5);
+        if self.gesture.peek().is_some() {
+            self.gesture.set(None);
+        }
         self.items.write().clear()
     }
 }
-pub(super) fn bets(app: Room) -> Bets {
-    app.session
-        .peek()
-        .game()
-        .into_iter()
-        .flat_map(|g| g.players())
-        .filter(|p| p.street_bet > 0)
-        .map(|p| p.id.clone())
-        .collect()
-}
 type Flight = (Key, Key, Option<String>);
 type Batch = (Cue, Vec<Flight>);
-fn collect(bets: &mut Bets, batches: &mut Vec<Batch>) {
-    if !bets.is_empty() {
-        batches.push((
-            Cue::Pot,
-            std::mem::take(bets)
-                .into_iter()
-                .map(|id| (Key::SeatBet(id), Key::Pot, None))
-                .collect(),
-        ))
-    }
-}
-fn plan(events: Vec<Presentation>, players: Vec<String>, mut bets: Bets) -> Vec<Batch> {
+fn plan(events: Vec<Presentation>, players: Vec<String>) -> Vec<Batch> {
     let mut batches = vec![];
     for event in events {
         match event {
             Presentation::Deal => {
-                bets.clear();
                 for _ in 0..2 {
                     batches.push((
                         Cue::Deal,
@@ -82,15 +64,23 @@ fn plan(events: Vec<Presentation>, players: Vec<String>, mut bets: Bets) -> Vec<
                         vec![(Key::Seat(id), Key::Deck, Some(crate::cards::BACK.into()))],
                     ))
                 } else if a.amount > 0 {
-                    bets.insert(id.clone());
                     batches.push((
                         Cue::Bet,
                         vec![(Key::Seat(id.clone()), Key::SeatBet(id), None)],
                     ))
                 }
             }
+            Presentation::Refund { player_id: id, .. } => batches.push((
+                Cue::Bet,
+                vec![(Key::SeatBet(id.clone()), Key::Seat(id), None)],
+            )),
+            Presentation::Collect(ids) => batches.push((
+                Cue::Pot,
+                ids.into_iter()
+                    .map(|id| (Key::SeatBet(id), Key::Pot, None))
+                    .collect(),
+            )),
             Presentation::Board(cards) => {
-                collect(&mut bets, &mut batches);
                 for c in cards {
                     batches.push((
                         Cue::Flip,
@@ -99,7 +89,6 @@ fn plan(events: Vec<Presentation>, players: Vec<String>, mut bets: Bets) -> Vec<
                 }
             }
             Presentation::Award(awards) => {
-                collect(&mut bets, &mut batches);
                 for award in awards {
                     batches.push((
                         Cue::Win,
@@ -115,7 +104,16 @@ fn plan(events: Vec<Presentation>, players: Vec<String>, mut bets: Bets) -> Vec<
     }
     batches
 }
-pub(super) fn present(mut app: Room, events: Vec<Presentation>, gen: u64, bets: Bets) {
+// Only an outgoing public action moves the player. A refund travels in reverse.
+fn gesture(cue: Cue, flights: &[Flight]) -> Option<(String, Cue)> {
+    match (cue, flights.first()?) {
+        (Cue::Bet, (Key::Seat(id), Key::SeatBet(_), _))
+        | (Cue::Fold, (Key::Seat(id), Key::Deck, _)) => Some((id.clone(), cue)),
+        _ => None,
+    }
+}
+
+pub(super) fn present(mut app: Room, events: Vec<Presentation>, gen: u64) {
     let players = app
         .session
         .peek()
@@ -126,7 +124,7 @@ pub(super) fn present(mut app: Room, events: Vec<Presentation>, gen: u64, bets: 
         .filter(|p| !p.hole_cards.is_empty())
         .map(|p| p.id.clone())
         .collect();
-    let batches = plan(events, players, bets);
+    let batches = plan(events, players);
     let io = app.io();
     if *app.session.peek().runtime() != Runtime::Animating || io.reduced_motion() {
         if app.prefs().sound {
@@ -180,6 +178,11 @@ pub(super) fn present(mut app: Room, events: Vec<Presentation>, gen: u64, bets: 
             }
             let duration_ms = (260. * scale) as u32;
             let mut end = 0;
+            if PRIVATE {
+                if let Some(pose) = gesture(cue, &flights) {
+                    app.motion.gesture.set(Some(pose));
+                }
+            }
             let items = flights
                 .into_iter()
                 .enumerate()
@@ -219,6 +222,9 @@ pub(super) fn present(mut app: Room, events: Vec<Presentation>, gen: u64, bets: 
                 app.motion.visible.set(shown);
             }
             app.motion.items.write().clear();
+            if app.motion.gesture.peek().is_some() {
+                app.motion.gesture.set(None);
+            }
             io.wait(18).await;
         }
         if active() {
@@ -231,11 +237,16 @@ pub(super) fn present(mut app: Room, events: Vec<Presentation>, gen: u64, bets: 
 pub(super) fn Layer() -> Element {
     let app = room();
     let mut measured = use_signal(|| false);
+    use_drop(move || {
+        let mut anchors = app.motion.anchors;
+        anchors.write().clear();
+    });
     let items = app.motion.items.read();
     rsx! {
         style { {include_str!("motion.css")} }
         div {
             class: "table-animation-layer",
+            aria_hidden: "true",
             onmounted: move |e| app.motion.mount(Key::AnimationLayer, e),
             onresize: move |_| {
                 if measured() {
@@ -273,15 +284,31 @@ fn split_pots_are_sequential() {
         shares: Default::default(),
     };
     let steps = plan(
-        vec![Presentation::Award(vec![
-            award(0, vec!["a".into(), "b".into()]),
-            award(1, vec!["c".into()]),
-        ])],
+        vec![
+            Presentation::Collect(vec!["a".into()]),
+            Presentation::Award(vec![
+                award(0, vec!["a".into(), "b".into()]),
+                award(1, vec!["c".into()]),
+            ]),
+        ],
         vec![],
-        Bets::from(["a".into()]),
     );
     assert_eq!(
         steps.iter().map(|(c, v)| (*c, v.len())).collect::<Vec<_>>(),
         [(Cue::Pot, 1), (Cue::Win, 2), (Cue::Win, 1)]
     );
+}
+
+#[test]
+fn only_outgoing_actions_drive_gestures() {
+    let seat = Key::Seat("guest".into());
+    let chips = Key::SeatBet("guest".into());
+    let forward = [(seat.clone(), chips.clone(), None)];
+    let refund = [(chips, seat.clone(), None)];
+    let fold = [(seat.clone(), Key::Deck, None)];
+    assert!(matches!(gesture(Cue::Bet, &forward), Some((id, Cue::Bet)) if id == "guest"));
+    assert!(matches!(gesture(Cue::Fold, &fold), Some((_, Cue::Fold))));
+    assert!(gesture(Cue::Bet, &refund).is_none());
+    assert!(gesture(Cue::Win, &[(Key::Pot, seat, None)]).is_none());
+    assert!(gesture(Cue::Deal, &[]).is_none());
 }

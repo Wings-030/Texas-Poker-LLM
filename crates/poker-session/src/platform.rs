@@ -13,8 +13,8 @@ pub enum Api {
     Config,
     Update(Value),
     ClearConfig,
-    Models,
-    Test,
+    Models(Value),
+    Test(Value),
     Cancel(String),
     Stale(Identity),
     Chat(Box<ChatRequest>),
@@ -24,7 +24,7 @@ pub enum Api {
     ClearLogs,
 }
 pub trait AiGateway {
-    fn request(&self, api: Api) -> Task<ApiResult<Value>>;
+    fn request(&self, api: Api) -> Task<ApiResult<ApiReply>>;
     fn decision(
         &self,
         request: PokerAiRequest,
@@ -58,13 +58,7 @@ pub enum Cue {
     Fold,
     Win,
 }
-#[derive(Clone, Debug)]
-pub enum Presentation {
-    Deal,
-    Action(PlayerAction),
-    Board(Vec<Card>),
-    Award(Vec<Award>),
-}
+pub use poker_core::HandEvent as Presentation;
 pub trait TableEffects {
     fn sound(&self, cue: Cue);
 }

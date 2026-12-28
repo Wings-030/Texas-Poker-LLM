@@ -88,7 +88,7 @@ pub fn router(root: PathBuf, dist: PathBuf, allow_private: bool) -> Router {
     let api = Router::new()
         .route("/health", get(health))
         .route("/config", get(config).post(save).delete(clear))
-        .route("/models", get(models))
+        .route("/models", get(models).post(draft_models))
         .route("/test", post(test_connection))
         .route("/ai/decision", post(decision))
         .route("/ai/chat", post(chat))
@@ -130,19 +130,25 @@ async fn models(State(a): State<App>, Extension(v): User) -> Reply {
     let names = a.provider.models(&a.configs.read(&v.scope)).await?;
     Ok(Json(json!({"ok":true,"models":names})))
 }
-async fn test_connection(State(a): State<App>, Extension(v): User) -> Reply {
-    let c = a.configs.read(&v.scope);
+async fn draft_models(State(a): State<App>, Extension(v): User, Json(patch): Json<Value>) -> Reply {
+    let c = a.configs.preview(&v.scope, patch)?;
+    let names = a.provider.models(&c).await?;
+    Ok(Json(json!({"ok":true,"models":names})))
+}
+async fn test_connection(
+    State(a): State<App>,
+    Extension(v): User,
+    body: Option<Json<Value>>,
+) -> Reply {
+    let c = match body {
+        Some(Json(patch)) => a.configs.preview(&v.scope, patch)?,
+        None => a.configs.read(&v.scope),
+    };
     if c.api_key.is_none() || c.settings.model.is_empty() {
         return Err(error("CONFIG_MISSING", 400).into());
     }
-    let supported = match a.provider.models(&c).await {
-        Ok(names) if !names.contains(&c.settings.model) => {
-            return Err(error("MODEL_NOT_FOUND", 404).into())
-        }
-        Ok(_) => true,
-        Err(e) if matches!(e.kind.as_str(), "MODEL_NOT_FOUND" | "INVALID_RESPONSE") => false,
-        Err(e) => return Err(e.into()),
-    };
+    // Catalogs can be incomplete or restricted. A chat request is authoritative.
+    let supported = a.provider.models(&c).await.is_ok();
     let input = ChatRequest {
         request_id: None,
         game_id: None,

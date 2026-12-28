@@ -10,6 +10,10 @@ use poker_session::*;
 use serde_json::{json, Value};
 use std::rc::Rc;
 mod archive;
+mod club;
+mod private;
+const PRIVATE: bool = cfg!(feature = "private-room");
+mod effects;
 mod home;
 mod motion;
 mod settings;
@@ -36,7 +40,8 @@ struct Room {
     motion: motion::Motion,
     session: Signal<GameSession>,
     page: Signal<Page>,
-    modal: Signal<bool>,
+    modal: Signal<Option<settings::Tab>>,
+    replacement: Signal<Option<TableConfig>>,
     platform: Signal<Rc<dyn Platform>>,
     queue: Signal<SaveQueue>,
     notice: Signal<String>,
@@ -50,16 +55,19 @@ impl Room {
         self.platform.peek().clone()
     }
     fn prefs(self) -> Preferences {
-        self.session.read().data().settings.clone()
+        self.session.read().settings().clone()
     }
     fn en(self) -> bool {
-        self.prefs().language == "en"
+        self.session.read().settings().language == "en"
     }
     fn open(mut self, page: Page) {
         if *self.page.peek() == page {
             return;
         }
         if page == Page::Game {
+            if !self.session.peek().can_resume() {
+                return;
+            }
             self.send(Command::Resume)
         } else if *self.page.peek() == Page::Game {
             self.send(Command::Suspend)
@@ -77,24 +85,12 @@ impl Room {
             self.notice.set(tr(self.en(), "导出失败").into())
         }
     }
-    fn flush(mut self) {
-        spawn_forever(async move {
-            loop {
-                let Some((rev, snapshot)) = self.queue.write().begin() else {
-                    break;
-                };
-                let result = self.io().write(snapshot).await;
-                self.queue.write().finish(rev, result);
-            }
-        });
-    }
     fn send(mut self, cmd: Command) {
         let io = self.io();
         let reset = matches!(
             cmd,
             Command::Start(..) | Command::Suspend | Command::Import(_) | Command::Next(..)
         );
-        let bets = motion::bets(self);
         let result = self.session.write().dispatch(cmd, io.now(), || io.random());
         let Ok(out) = result else {
             self.notice.set(
@@ -112,46 +108,16 @@ impl Room {
             self.status.set(String::new());
             self.motion.clear()
         }
-        if out.save {
-            self.queue
-                .write()
-                .enqueue(self.session.peek().data().clone());
-            self.flush()
-        }
-        if let Some(t) = out.talk {
-            self.talk.set(Some(t))
-        }
-        for api in [out.cancel.map(Api::Cancel), out.stale.map(Api::Stale)]
-            .into_iter()
-            .flatten()
-        {
-            let task = io.request(api);
-            spawn_forever(async move {
-                let _ = task.await;
-            });
-        }
-        let gen = self.session.peek().generation();
-        if let Some(request) = out.request {
-            let t = self.session.peek().ticket().unwrap();
-            self.status.set("requesting".into());
-            let cb = Rc::new(move |event: poker_protocol::AiStatusEvent| {
-                if self.session.peek().generation() == gen {
-                    let mut status = self.status;
-                    status.set(event.status)
-                }
-            });
-            spawn_forever(async move {
-                let r = io.decision(request, cb).await;
-                match r {
-                    Ok(r) if r.identity == t.id => self.send(Command::Answer(t, Box::new(r))),
-                    _ => self.send(Command::Offline(t)),
-                }
-            });
-        } else if !out.presentation.is_empty() {
-            motion::present(self, out.presentation, gen, bets)
-        }
+        self.run_effects(out)
     }
     fn start(mut self, cfg: TableConfig) {
+        if self.session.peek().can_resume() {
+            self.replacement.set(Some(cfg));
+        } else {
+            self.deal(cfg)
+        }
+    }
+    fn deal(mut self, cfg: TableConfig) {
         let io = self.io();
         if let Ok(deck) = io.deck() {
             let gen = self.session.peek().generation();
@@ -197,7 +163,8 @@ pub fn PokerApp() -> Element {
         motion: motion::use_motion(),
         session: use_signal(|| GameSession::load(Default::default()).unwrap()),
         page: use_signal(|| Page::Home),
-        modal: use_signal(|| false),
+        modal: use_signal(|| None),
+        replacement: use_signal(|| None),
         platform: use_signal(|| platform),
         queue: use_signal(SaveQueue::default),
         notice: use_signal(String::new),
@@ -208,16 +175,27 @@ pub fn PokerApp() -> Element {
     };
     use_context_provider(|| app);
     use_hook(move || app.load());
+    effects::use_scheduler(app);
     let p = app.prefs();
     let en = p.language == "en";
     let t = move |s: &'static str| tr(en, s);
     app.io().language(en);
     let page = *app.page.read();
-    let ready = app.session.read().game().is_some();
+    let ready = app.session.read().can_resume();
     let css = include_str!("../styles.css");
+    let private_css = if PRIVATE {
+        concat!(
+            include_str!("private.css"),
+            include_str!("club/table.css"),
+            include_str!("settings/private.css")
+        )
+    } else {
+        ""
+    };
+    let theme = if PRIVATE { "private-room" } else { "" };
     let anim = if p.animation { "animations" } else { "" };
     rsx! {
-        style { "{css}" }
+        style { "{css} {private_css}" }
         if (app.loading)() {
             main { class: "fatal-error", "{t(\"正在读取存档…\")}" }
         } else if (app.failed)() {
@@ -226,8 +204,9 @@ pub fn PokerApp() -> Element {
                 button { onclick: move |_| app.load(), "{t(\"重试\")}" }
             }
         } else {
-            div { class: "app card-style-{p.card_style} {anim}",
+            div { class: "app {theme} card-style-{p.card_style} {anim}",
                 onclick: move |_| app.io().unlock_audio(),
+                if !PRIVATE || !matches!(page, Page::Home | Page::Game) {
                 header { class: "site-header",
                     button {
                         class: "brand",
@@ -263,12 +242,13 @@ pub fn PokerApp() -> Element {
                         }
                         button {
                             class: "header-settings",
-                            onclick: move |_| app.modal.set(true),
+                            onclick: move |_| app.modal.set(Some(settings::Tab::Table)),
                             aria_label: t("偏好设置"),
                             "⚙ "
                             span { "{t(\"偏好设置\")}" }
                         }
                     }
+                }
                 }
                 if app.queue.read().failure.is_some() {
                     aside { class: "storage-error", role: "alert",
@@ -293,6 +273,7 @@ pub fn PokerApp() -> Element {
                         Page::Home => rsx! {
                             Home {}
                         },
+                        Page::Game if PRIVATE => rsx! { club::ClubTable {} },
                         Page::Game => rsx! {
                             Table {}
                         },
@@ -304,8 +285,15 @@ pub fn PokerApp() -> Element {
                         },
                     }
                 }
-                if (app.modal)() {
-                    SettingsModal {}
+                if let Some(cfg) = (app.replacement)() {
+                    private::Confirm {
+                        label: if en {"Replace the current game?"} else {"替换当前牌局？"},
+                        oncancel: move |_| app.replacement.set(None),
+                        onaccept: move |_| {app.replacement.set(None);app.deal(cfg.clone())}
+                    }
+                }
+                if let Some(initial) = (app.modal)() {
+                    SettingsModal { initial }
                 }
                 if !app.notice.read().is_empty() {
                     button {

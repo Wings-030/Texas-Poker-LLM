@@ -53,6 +53,23 @@ impl Configs {
     pub fn update(&self, scope: &str, patch: Value) -> Result<PublicConfig> {
         let mut store = self.0.lock().unwrap();
         let old = store.get(scope).cloned().unwrap_or_default();
+        let config = Self::merge(old, patch)?;
+        let public = config.public();
+        store.insert(scope.to_owned(), config);
+        Ok(public)
+    }
+    pub fn preview(&self, scope: &str, patch: Value) -> Result<BackendConfigInput> {
+        Self::merge(self.read(scope), patch)
+    }
+    fn merge(mut old: BackendConfigInput, patch: Value) -> Result<BackendConfigInput> {
+        // Redacted values and blank keys may only refer to the same endpoint.
+        if patch["apiBaseUrl"].as_str().is_some_and(|url| {
+            url.trim().trim_end_matches('/') != old.settings.api_base_url.trim_end_matches('/')
+        }) {
+            old.api_key = None;
+            old.settings.custom_headers.clear();
+            old.settings.custom_parameters.clear();
+        }
         let mut merged = json!(old);
         for (k, v) in patch
             .as_object()
@@ -83,9 +100,7 @@ impl Configs {
         s.temperature = s.temperature.map(|n| n.clamp(0., 2.));
         s.top_p = s.top_p.map(|n| n.clamp(0., 1.));
         s.max_tokens = s.max_tokens.map(|n| n.clamp(1, 200000));
-        let public = config.public();
-        store.insert(scope.to_owned(), config);
-        Ok(public)
+        Ok(config)
     }
 }
 
@@ -224,4 +239,31 @@ mod tests {
         assert!(parse("{\"action\":\"all_in\"}", &l).is_err());
         assert_eq!(fallback(&l).action, Call);
     }
+}
+
+#[test]
+fn credentials_belong_to_the_configured_endpoint() {
+    let configs = Configs::default();
+    configs.update("visitor",json!({"apiBaseUrl":"https://old.example/v1","apiKey":"fake-credential","customHeaders":{"Authorization":"private"},"customParameters":{"token":"private"}})).unwrap();
+    let same = configs
+        .preview(
+            "visitor",
+            json!({"apiKey":"","customHeaders":{"Authorization":"[REDACTED]"}}),
+        )
+        .unwrap();
+    assert_eq!(same.settings.custom_headers["Authorization"], "private");
+    assert!(same.api_key.is_some());
+    let change = json!({"apiBaseUrl":"https://new.example/v1","apiKey":""});
+    let other = configs.preview("visitor", change.clone()).unwrap();
+    assert!(other.api_key.is_none());
+    assert!(
+        other.settings.custom_headers.is_empty() && other.settings.custom_parameters.is_empty()
+    );
+    assert!(configs.read("visitor").api_key.is_some());
+    assert!(
+        !configs
+            .update("visitor", change)
+            .unwrap()
+            .api_key_configured
+    );
 }

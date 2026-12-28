@@ -10,15 +10,16 @@ pub fn Stats() -> Element {
     let t = move |s: &'static str| tr(en, s);
     let mut filter = use_signal(|| 0usize);
     let mut confirm = use_signal(|| false);
+    let mut pending = use_signal(|| None::<SaveDataV1>);
     let data = app.session.read();
-    let data = data.data();
+
     let mut s = Statistics::default();
     let range = filter();
     if range == 0 {
-        s = data.statistics.clone()
+        s = data.statistics().clone()
     } else {
         for r in data
-            .history
+            .history()
             .iter()
             .filter(|r| match range {
                 1 => r.mode == GameMode::Quick,
@@ -55,7 +56,7 @@ pub fn Stats() -> Element {
     ];
     let mut rows = s.starting_hands.values().collect::<Vec<_>>();
     rows.sort_by_key(|r| std::cmp::Reverse(r.hands));
-    let total = &data.statistics;
+    let total = data.statistics();
     rsx! {
         main { class: "content-page",
             div { class: "page-heading",
@@ -74,8 +75,7 @@ pub fn Stats() -> Element {
                                 if let Some(file) = e.files().first() {
                                     if let Ok(text) = file.read_string().await {
                                         if let Ok(d) = app.io().import(&text) {
-                                            app.send(Command::Import(Box::new(d)));
-                                            app.open(Page::Home);
+                                            pending.set(Some(d));
                                             return;
                                         }
                                     }
@@ -102,6 +102,19 @@ pub fn Stats() -> Element {
                             }
                         } else {
                             "{t(\"清空数据\")}"
+                        }
+                    }
+                }
+            }
+            if pending.read().is_some() {
+                private::Confirm {
+                    label: if en {"Replace your current game, history and preferences with this save?"} else {"导入将替换当前牌局、历史和偏好设置，确认继续？"},
+                    oncancel:move |_|pending.set(None),
+                    onaccept:move |_|{
+                        let save=pending.write().take();
+                        if let Some(d)=save {
+                            app.send(Command::Import(Box::new(d)));
+                            app.open(Page::Home);
                         }
                     }
                 }
@@ -172,7 +185,7 @@ pub fn Replay() -> Element {
     let mut index = use_signal(|| 0usize);
     let mut playing = use_signal(|| false);
     let state = app.session.read();
-    let history = &state.data().history;
+    let history = state.history();
     let last = history
         .get(choice())
         .map(|r| r.replay.len().saturating_sub(1))
@@ -228,7 +241,7 @@ pub fn Replay() -> Element {
                         section { class: "replay-stage",
                             div { class: "replay-meta",
                                 span { "{t(\"步骤\")} {index()+1} / {last+1}" }
-                                strong { "{t(\"主底池\")} {step.pot}" }
+                                strong { "{t(\"底池\")} {step.pot}" }
                             }
                             div { class: "community-cards",
                                 for i in 0..5 {

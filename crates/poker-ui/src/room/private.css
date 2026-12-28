@@ -1,0 +1,101 @@
+.private-room {
+  --ivory:#f8ead4;
+  --gold:#e6c38b;
+  --serif:"Songti SC","Noto Serif CJK SC","Noto Serif CJK TC",Georgia,serif;
+  --felt:radial-gradient(ellipse at 54% 8%,#2a4234,#152a22 55%,#0a1915);
+  color:var(--ivory);
+  font-variant-numeric:tabular-nums;
+}
+.club-back,.club-confirm button:not(.primary),.club-lobby button:not(.primary),.club-tools button {
+  color:inherit;background:none;border:none;min-height:44px; padding:0;
+}
+.club-confirm button {min-width:100px}
+.club-lobby {
+  min-height:100svh;position:relative;isolation:isolate;display:flex;align-items:center;
+  overflow:hidden;background:#100e0c;
+}
+.club-scene {
+  position:absolute;inset:0;pointer-events:none;
+  background:url("/art/private-room/lobby.webp") 72% center/cover no-repeat;
+}
+.club-lobby::before {
+  content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:linear-gradient(90deg,#0e08055c,#130d0866 27%,transparent 60%),linear-gradient(transparent 72%,#07060265);
+}
+.lobby-nav {position:relative;z-index:3;padding:6vh 0;margin-left:6.5vw;display:flex;flex-direction:column;align-items:flex-start;font-family:var(--serif)}
+.club-brand {font:500 clamp(12px,1.18vw,19px) Georgia;letter-spacing:.24em;display:flex;align-items:center;gap:16px}
+.club-brand span {font-size:2.1em;color:var(--gold)}
+.lobby-nav h1 {font-size:clamp(42px,5.55vw,96px);font-weight:500;letter-spacing:.09em;line-height:1.2;margin:4vh 0 8.5vh}
+.lobby-nav>button {display:flex;align-items:center;gap:20px;letter-spacing:.12em;font-size:clamp(19px,1.65vw,28px);margin:.8svh 0}
+.lobby-nav>button svg {width:1.24em;height:1.24em;stroke:currentColor;stroke-width:1.35;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.lobby-nav:lang(en) {--serif:Georgia,"Liberation Serif",serif}
+.lobby-nav:lang(en) h1 {letter-spacing:.01em;font-size:clamp(39px,5.1vw,88px)}
+.lobby-nav:lang(en)>button {letter-spacing:.025em}
+.lobby-nav>button:not(.primary):hover {color:var(--gold)}
+.lobby-nav .primary {justify-content:space-between;font-size:clamp(21px,2vw,34px);width:clamp(255px,23vw,410px);background:linear-gradient(155deg,#fff0d3,#d4ae78);padding:clamp(12px,1.45vh,18px) 8%;color:#23170d;margin-bottom:3vh}
+.lobby-nav footer {color:#cfbea8;border:0;padding:0;display:flex;gap:26px;margin-top:10vh;font:clamp(14px,1.2vw,20px) var(--serif)}
+@media (max-height:740px) and (min-width:721px) {
+  .lobby-nav {padding:4vh 0}
+  .lobby-nav h1 {margin:3vh 0 6vh}
+  .lobby-nav footer {margin-top:5vh}
+}
+@media (max-width:720px) {
+  .club-lobby {align-items:end;min-height:max(100svh,760px)}
+  .club-lobby::before {background:linear-gradient(transparent 20%,#0c0b0acc 43%,#0c0b0a 66%)}
+  .club-lobby .club-scene {inset:0 0 auto;height:55%;background-position:85% top}
+  .lobby-nav {margin:0;width:100%;padding:16px 8% max(16px,env(safe-area-inset-bottom))}
+  .lobby-nav>button {margin:2px 0}
+  .lobby-nav h1 {margin:14px 0 24px}
+  .lobby-nav footer {margin-top:22px}
+  .lobby-nav .primary {width:100%;margin-bottom:10px}
+}
+
+/* Shared surfaces for setup, statistics, hand history and preferences. */
+.private-room {
+  --muted:#bfb8a9;--text-soft:#e5dccb;--muted-dark:#aaa399;
+  --line:#d9c5a322;--line-strong:#d7ba8655;
+  background:radial-gradient(ellipse at 70% 0,#29231d,transparent 70%),#101210;
+}
+.private-room .site-header {background:#100f0dde;border-bottom:1px solid var(--line)}
+.private-room .club-back {margin-top:8px;color:var(--brass,var(--gold))}
+.private-room :is(.setup-card,.data-card,.analysis-card,.modal,.metric-card) {
+  background:linear-gradient(135deg,#272722,#181c19);
+  border:1px solid var(--line-strong);border-radius:12px;
+}
+.private-room :is(.setup-intro h2,.section-heading h2,.page-heading h1,.modal h2) {
+  color:var(--ivory);font-family:var(--serif);font-weight:500;
+}
+.private-room :is(.mode-tabs button,.ai-player-grid button,.history-list button) {
+  background:#131714;border:1px solid var(--line);color:var(--text-soft);
+}
+.private-room :is(.mode-tabs,.ai-player-grid,.history-list) :is(button.selected,button.active) {
+  background:linear-gradient(115deg,#4a3d29,#27241d);border-color:#c7a470a6;color:#ffebc8;
+}
+.private-room :is(.ai-player-grid,.mode-tabs,.history-list) button:hover {border-color:var(--gold)}
+.private-room :is(.ai-player-grid button strong,.history-list button strong,.form-grid label) {font-size:14px}
+.private-room :is(.ai-player-grid button small,.history-list small,.metric-card span,.replay-stacks span,.mode-tabs button small) {font-size:12px}
+.private-room :is(.settings-actions,.replay-controls,.filter-tabs) button {min-height:44px}
+.private-room .home-page .game-setup {padding-top:18px}
+.private-room .setup-card .ai-player-grid button {padding-left:46%;min-height:102px;overflow:hidden}
+.ai-player-grid .club-actor {position:absolute;bottom:0;left:1%;width:44%}
+.ai-player-grid button:not(.selected) .club-actor {opacity:.56}
+.ai-player-grid .club-actor img {pointer-events:none}
+.private-room .history-list button {display:flex;align-items:flex-start;flex-direction:column}
+.private-room .replay-stage {background:var(--felt);border-color:#352a20;box-shadow:inset 0 0 24px #0007}
+.private-room .replay-action {font-size:15px}
+.private-room .metric-card strong {color:var(--brass,var(--gold))}
+.private-room .modal-backdrop {background:#080705ba}
+.private-room .club-confirm {max-width:420px;text-align:center;padding:30px}
+.private-room .club-confirm button {margin:8px;min-height:44px}
+.private-room .club-confirm h2 {margin:0 0 22px;font-size:22px;line-height:1.6}
+@media (max-width:980px) {
+  .private-room .setup-card .ai-player-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .private-room .setup-card .ai-player-grid button {min-height:84px}
+  .ai-player-grid .club-actor {width:min(45%,95px)}
+}
+@media (max-width:520px) {
+  .private-room .setup-card .ai-player-grid button {min-height:90px;padding-right:2px}
+  .private-room .setup-card .ai-player-grid small {font-size:10px}
+  .private-room .setup-card .ai-player-grid strong {font-size:12px}
+}
+.club-resume {color:#e5cda6;letter-spacing:.08em;margin:-2vh 0 12px;font:16px system-ui}

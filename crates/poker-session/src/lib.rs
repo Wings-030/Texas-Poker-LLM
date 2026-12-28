@@ -8,5 +8,7 @@ pub use save::*;
 pub use stats::*;
 mod game;
 mod platform;
+mod reply;
 pub use game::*;
 pub use platform::*;
+pub use reply::ApiReply;

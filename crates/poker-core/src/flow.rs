@@ -62,18 +62,26 @@ impl GameState {
             pot: 0,
             actions: vec![],
             replay: vec![],
+            events: vec![],
             result: None,
             tournament,
         };
         s.deal()?;
         Ok(s)
     }
+    /// Empty stacks are only terminal after all side pots have been awarded.
+    pub fn is_finished(&self) -> bool {
+        self.phase == Phase::Finished
+            || (self.result.is_some()
+                && (self.players[0].chips == 0
+                    || self.players.iter().filter(|p| p.chips > 0).count() < 2))
+    }
     pub fn next_hand(&self, cards: Vec<Card>) -> Result<Self> {
         if self.phase != Phase::Showdown {
             return Err(Error::Phase);
         }
         let mut s = self.clone();
-        if s.players[0].chips == 0 || s.players.iter().filter(|p| p.chips > 0).count() < 2 {
+        if s.is_finished() {
             s.phase = Phase::Finished;
             return Ok(s);
         }
@@ -96,6 +104,7 @@ impl GameState {
         self.board.clear();
         self.actions.clear();
         self.replay.clear();
+        self.events = vec![HandEvent::Deal];
         self.result = None;
         self.phase = Phase::Preflop;
         self.current_bet = self.config.big_blind;
@@ -150,6 +159,7 @@ impl GameState {
     }
     pub fn act(&self, id: &str, m: Move, time: u64) -> Result<Self> {
         let mut s = self.clone();
+        s.events.clear();
         s.commit(id, m, time)?;
         if s.contenders() > 1 && !s.complete() {
             s.seat = s.next(s.seat)
@@ -166,7 +176,7 @@ impl GameState {
             .filter(|p| p.active())
             .all(|p| p.acted && p.street_bet == self.current_bet)
     }
-    fn refund(&mut self) -> Result<()> {
+    fn close_bets(&mut self) -> Result<()> {
         let mut seats: Vec<_> = (0..self.players.len()).collect();
         seats.sort_by_key(|&i| std::cmp::Reverse(self.players[i].street_bet));
         let second = self.players[seats[1]].street_bet;
@@ -178,6 +188,19 @@ impl GameState {
             p.chips = add(p.chips, n)?;
             p.status = Status::Active;
             self.pot = sub(self.pot, n)?;
+            self.events.push(HandEvent::Refund {
+                player_id: p.id.clone(),
+                amount: n,
+            });
+        }
+        let bets: Vec<_> = self
+            .players
+            .iter()
+            .filter(|p| p.street_bet > 0)
+            .map(|p| p.id.clone())
+            .collect();
+        if !bets.is_empty() {
+            self.events.push(HandEvent::Collect(bets));
         }
         self.verify()
     }
@@ -185,7 +208,7 @@ impl GameState {
         loop {
             self.verify()?;
             if self.contenders() == 1 {
-                self.refund()?;
+                self.close_bets()?;
                 return self.settle(Reason::Uncontested);
             }
             if !self.complete() {
@@ -204,7 +227,7 @@ impl GameState {
                     return Ok(());
                 }
             }
-            self.refund()?;
+            self.close_bets()?;
             for p in &mut self.players {
                 p.street_bet = 0;
                 p.acted = false
@@ -219,7 +242,9 @@ impl GameState {
                 _ => return Err(Error::Phase),
             };
             self.phase = phase;
-            self.board.extend_from_slice(self.deck.draw(count)?);
+            let cards = self.deck.draw(count)?;
+            self.board.extend_from_slice(cards);
+            self.events.push(HandEvent::Board(cards.to_vec()));
             self.seat = self.next(self.dealer);
             self.snapshot(text.into(), None)
         }
@@ -278,6 +303,7 @@ impl GameState {
                 Ok((p.id.clone(), delta))
             })
             .collect::<Result<_>>()?;
+        self.events.push(HandEvent::Award(awards.clone()));
         self.result = Some(HandResult {
             winner_ids,
             awards,

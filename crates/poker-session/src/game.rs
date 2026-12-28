@@ -39,31 +39,83 @@ pub struct Effects {
     pub stale: Option<Identity>,
     pub talk: Option<(String, String)>,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WakeKind {
+    AskAi,
+    NextHand,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Wake {
+    pub generation: u64,
+    pub kind: WakeKind,
+    pub delay_ms: u32,
+}
+
 pub struct GameSession {
+    config: Option<TableConfig>,
     data: SaveDataV1,
     game: Option<GameState>,
     generation: u64,
     runtime: Runtime,
 }
 impl GameSession {
-    pub fn load(data: SaveDataV1) -> Result<Self> {
+    pub fn load(mut data: SaveDataV1) -> Result<Self> {
         let game = data
             .active_game
             .as_ref()
             .map(SavedGame::restore)
             .transpose()?;
         Ok(Self {
+            config: data.active_game.take().map(|s| s.config),
             data,
             game,
             generation: 0,
             runtime: Runtime::Suspended,
         })
     }
-    pub fn data(&self) -> &SaveDataV1 {
-        &self.data
+    /// Materialize the active game only at the persistence boundary.
+    pub fn data(&self) -> SaveDataV1 {
+        let mut snapshot = self.data.clone();
+        if let (Some(game), Some(config)) = (&self.game, &self.config) {
+            snapshot.active_game = Some(SavedGame::capture(game, config.clone()));
+        }
+        snapshot
+    }
+    pub fn settings(&self) -> &Preferences {
+        &self.data.settings
+    }
+    pub fn statistics(&self) -> &Statistics {
+        &self.data.statistics
+    }
+    pub fn history(&self) -> &[HandRecord] {
+        &self.data.history
+    }
+    pub fn next_wake(&self) -> Option<Wake> {
+        let g = self.game()?;
+        let delay = match g.config().speed {
+            GameSpeed::Instant => 0,
+            GameSpeed::Fast => 250,
+            GameSpeed::Normal => 600,
+        };
+        let (kind, delay_ms) = match self.runtime {
+            Runtime::Ready if g.current_seat() != 0 => (WakeKind::AskAi, delay),
+            Runtime::WaitingForNextHand if self.settings().auto_next_hand && !g.is_finished() => {
+                (WakeKind::NextHand, delay * 3 + 250)
+            }
+            _ => return None,
+        };
+        Some(Wake {
+            generation: self.generation,
+            kind,
+            delay_ms,
+        })
     }
     pub fn game(&self) -> Option<&GameState> {
         self.game.as_ref()
+    }
+    pub fn can_resume(&self) -> bool {
+        self.game().is_some_and(|g| !g.is_finished())
     }
     pub fn runtime(&self) -> &Runtime {
         &self.runtime
@@ -80,12 +132,8 @@ impl GameSession {
     fn table(&self) -> Result<&GameState> {
         self.game.as_ref().ok_or(Error::Phase)
     }
-    fn config(&self) -> Result<&TableConfig> {
-        self.data
-            .active_game
-            .as_ref()
-            .map(|s| &s.config)
-            .ok_or(Error::Config)
+    pub fn config(&self) -> Result<&TableConfig> {
+        self.config.as_ref().ok_or(Error::Config)
     }
     fn invalidate(&mut self, out: &mut Effects) {
         out.cancel = self.ticket().map(|t| t.id.request_id);
@@ -109,42 +157,19 @@ impl GameSession {
     }
     fn apply(
         &mut self,
-        next: GameState,
+        mut next: GameState,
         config: TableConfig,
-        new_hand: bool,
         now: u64,
         out: &mut Effects,
     ) -> Result<()> {
         if next.result().is_some() {
             self.data.settle(&next, now)?;
         }
-        if new_hand {
-            out.presentation.push(Presentation::Deal)
-        }
-        let offset = if new_hand {
-            0
-        } else {
-            self.table()?.replay().len()
-        };
-        let mut board = if new_hand {
-            0
-        } else {
-            self.table()?.community().len()
-        };
-        for step in next.replay().iter().skip(offset) {
-            if let Some(a) = &step.action {
-                out.presentation.push(Presentation::Action(a.clone()))
-            }
-            if step.community_cards.len() > board {
-                out.presentation
-                    .push(Presentation::Board(step.community_cards[board..].to_vec()));
-                board = step.community_cards.len();
-            }
-        }
-        if let Some(r) = next.result() {
-            out.presentation.push(Presentation::Award(r.awards.clone()))
-        }
-        self.data.active_game = Some(SavedGame::capture(&next, config));
+        out.presentation = next.take_events();
+        self.config = Some(TableConfig {
+            rules: next.config().clone(),
+            ..config
+        });
         self.game = Some(next);
         self.generation += 1;
         out.save = true;
@@ -161,7 +186,7 @@ impl GameSession {
     fn act(&mut self, m: Move, now: u64, out: &mut Effects) -> Result<()> {
         let g = self.table()?;
         let next = g.act(&g.players()[g.current_seat()].id, m, now)?;
-        self.apply(next, self.config()?.clone(), false, now, out)
+        self.apply(next, self.config()?.clone(), now, out)
     }
     fn owns(&self, t: &Ticket) -> bool {
         matches!(&self.runtime,Runtime::WaitingForAI(current) if current==t)
@@ -184,10 +209,10 @@ impl GameSession {
                 let speed = g.config().speed;
                 out.cancel = self.ticket().map(|t| t.id.request_id);
                 self.data.settings.speed = speed;
-                self.apply(g, cfg, true, now, &mut out)?;
+                self.apply(g, cfg, now, &mut out)?;
                 self.data.statistics.started(mode);
             }
-            Resume if self.runtime == Runtime::Suspended => {
+            Resume if self.runtime == Runtime::Suspended && self.can_resume() => {
                 self.generation += 1;
                 self.ready()
             }
@@ -196,6 +221,7 @@ impl GameSession {
                 let next = Self::load(*data)?;
                 self.invalidate(&mut out);
                 self.game = next.game;
+                self.config = next.config;
                 self.data = next.data;
                 out.save = true;
             }
@@ -203,8 +229,8 @@ impl GameSession {
                 if let Some(g) = &mut self.game {
                     g.set_speed(prefs.speed)
                 }
-                if let Some(s) = &mut self.data.active_game {
-                    s.config.rules.speed = prefs.speed
+                if let Some(s) = &mut self.config {
+                    s.rules.speed = prefs.speed
                 }
                 self.data.settings = prefs;
                 out.save = true;
@@ -217,12 +243,11 @@ impl GameSession {
             {
                 let g = self.table()?.next_hand(deck)?;
                 if g.phase() == Phase::Finished {
-                    self.data.active_game = Some(SavedGame::capture(&g, self.config()?.clone()));
                     self.game = Some(g);
                     self.generation += 1;
                     out.save = true;
                 } else {
-                    self.apply(g, self.config()?.clone(), true, now, &mut out)?
+                    self.apply(g, self.config()?.clone(), now, &mut out)?
                 }
             }
             Human(m) if self.runtime == Runtime::Ready && self.table()?.current_seat() == 0 => {

@@ -8,12 +8,24 @@ pub(super) fn Face(
     #[props(default = false)] small: bool,
     #[props(default = false)] slot: bool,
 ) -> Element {
-    let motion = room().motion;
+    let app = room();
+    let motion = app.motion;
     let mut failed = use_signal(String::new);
     let path = card
         .map(crate::cards::path)
         .unwrap_or_else(|| crate::cards::BACK.into());
     let label = card.as_ref().map(card_text).unwrap_or_else(|| "♠".into());
+    let accessible_label = if card.is_some() {
+        label.as_str()
+    } else if slot {
+        if app.en() {
+            "Empty board slot"
+        } else {
+            "公共牌空位"
+        }
+    } else {
+        tr(app.en(), "背面朝上的牌")
+    };
     let kind = if card.is_some() {
         "card-front"
     } else if slot {
@@ -32,7 +44,8 @@ pub(super) fn Face(
                 }
             },
             "data-rank": "{rank}",
-            aria_label: "{label}",
+            role: "img",
+            aria_label: "{accessible_label}",
             if !slot || card.is_some() {
                 if failed() == path {
                     span { class: "card-artwork-fallback",
@@ -90,7 +103,7 @@ fn layout(n: usize) -> &'static [(u8, u8)] {
         _ => &[],
     }
 }
-fn phase(p: Phase) -> &'static str {
+pub(super) fn phase(p: Phase) -> &'static str {
     match p {
         Phase::Preflop => "翻牌前",
         Phase::Flop => "翻牌",
@@ -369,7 +382,7 @@ fn Actions() -> Element {
 }
 
 #[component]
-fn Help() -> Element {
+pub(super) fn Help() -> Element {
     let app = room();
     let en = app.en();
     let t = move |s: &'static str| tr(en, s);
@@ -425,7 +438,7 @@ fn Help() -> Element {
     }
 }
 #[component]
-fn Thinking() -> Element {
+pub(super) fn Thinking() -> Element {
     let app = room();
     let en = app.en();
     let Some(ticket) = app.session.read().ticket() else {
@@ -451,36 +464,6 @@ pub fn Table() -> Element {
     let app = room();
     let en = app.en();
     let t = move |s: &'static str| tr(en, s);
-    use_effect(move || {
-        let state = app.session.read();
-        let Some(g) = state.game() else { return };
-        let gen = state.generation();
-        let auto = state.data().settings.auto_next_hand
-            && g.phase() == Phase::Showdown
-            && *state.runtime() == Runtime::WaitingForNextHand;
-        let ask = *state.runtime() == Runtime::Ready && g.current_seat() != 0;
-        if !auto && !ask {
-            return;
-        }
-        let io = app.io();
-        let delay = match g.config().speed {
-            GameSpeed::Instant => 0,
-            GameSpeed::Fast => 250,
-            _ => 600,
-        };
-        spawn(async move {
-            io.wait(if auto { delay * 3 + 250 } else { delay }).await;
-            if gen != app.session.peek().generation() {
-                return;
-            }
-            if auto && app.prefs().auto_next_hand {
-                app.next(gen)
-            }
-            if ask && *app.session.peek().runtime() == Runtime::Ready {
-                app.send(Command::Ask(format!("{}-{gen}", io.now())))
-            }
-        });
-    });
     let state = app.session.read();
     let Some(g) = state.game() else {
         return rsx! {};
@@ -488,11 +471,9 @@ pub fn Table() -> Element {
     let n = g.players().len();
     let actor = tr(en, &g.players()[g.current_seat()].name);
     let gen = state.generation();
-    let prefs = &state.data().settings;
-    let cfg = state.data().active_game.as_ref().unwrap().config.clone();
-    let done = g.phase() == Phase::Finished
-        || g.players()[0].chips == 0
-        || g.players().iter().filter(|p| p.chips > 0).count() < 2;
+    let prefs = state.settings();
+    let cfg = state.config().unwrap().clone();
+    let done = g.is_finished();
     let side = build_pots(g.players())
         .unwrap_or_default()
         .into_iter()

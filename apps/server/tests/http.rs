@@ -92,6 +92,26 @@ async fn http_contract() {
             >= 13
     );
     assert_eq!(read(api("a", "test", "POST")).await["ok"], true);
+    let draft = json!({"apiBaseUrl":format!("http://{provider}"),"apiKey":"fake-draft","model":"unlisted-alias","stream":false});
+    assert!(read(api("c", "models", "POST").json(&draft)).await["models"].is_array());
+    assert_eq!(
+        read(api("c", "test", "POST").json(&draft)).await["ok"],
+        true
+    );
+    assert_eq!(
+        read(api("c", "config", "GET")).await["config"]["apiKeyConfigured"],
+        false
+    );
+    let previous = read(save("d", "mock-normal", false)).await;
+    let bad = read(api("d", "test", "POST").json(&json!({"model":"mock-401","apiKey":""}))).await;
+    assert_eq!(bad["error"]["type"], "INVALID_API_KEY");
+    assert_eq!(read(api("d", "config", "GET")).await, previous);
+    let change = read(
+        api("d", "test", "POST").json(&json!({"apiBaseUrl":"https://changed.invalid","apiKey":""})),
+    )
+    .await;
+    assert_eq!(change["error"]["type"], "CONFIG_MISSING");
+    assert_eq!(read(api("d", "config", "GET")).await, previous);
     let chat = read(
         api("a", "ai/chat", "POST")
             .json(&json!({"messages":[{"role":"user","content":"private test"}]})),
