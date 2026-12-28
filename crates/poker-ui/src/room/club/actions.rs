@@ -2,7 +2,7 @@ use super::*;
 
 fn commit(app: Room, gen: u64, m: Move) {
     if app.session.peek().generation() == gen
-        && !*app.modal.peek()
+        && app.modal.peek().is_none()
         && app.replacement.peek().is_none()
     {
         app.send(Command::Human(m));

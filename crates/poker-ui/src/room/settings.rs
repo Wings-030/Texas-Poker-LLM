@@ -1,480 +1,343 @@
 use super::*;
-pub(super) fn roles(prompts: bool) -> Element {
-    let app = room();
-    let prefs = app.prefs();
-    let en = app.en();
-    let t = move |s: &'static str| tr(en, s);
-    rsx! {
-        div { class: "ai-character-settings",
-            div { class: "character-ai-list",
-                for bot in characters().unwrap() {
-                    {
-                        let setting = prefs
-                            .ai_characters
-                            .get(&bot.id)
-                            .cloned()
-                            .unwrap_or_else(|| bot.settings());
-                        let id = bot.id.clone();
-                        let default_setting = bot.settings();
-                        let change = move |field: usize, value: String| {
-                            app.update(|p| {
-                                let v = p
-                                    .ai_characters
-                                    .entry(id.clone())
-                                    .or_insert_with(|| default_setting.clone());
-                                match field {
-                                    0 => v.use_model = !v.use_model,
-                                    1 => v.personality = value,
-                                    2 => v.playing_style = value,
-                                    _ => v.prompt = value,
-                                }
-                            })
-                        };
-                        let switch = change.clone();
-                        let name = tr(en, &bot.name).to_owned();
-                        rsx! {
-                            article { class: if setting.use_model { "character-ai-card model-enabled" } else { "character-ai-card" },
-                                div { class: "character-ai-heading",
-                                    {avatar(&bot.code, "ai-avatar")}
-                                    strong { "{name}" }
-                                    label {
-                                        input {
-                                            r#type: "checkbox",
-                                            checked: setting.use_model,
-                                            onchange: move |_| switch(0, String::new()),
-                                        }
-                                        if en {
-                                            "Use model"
-                                        } else {
-                                            "使用模型"
-                                        }
-                                    }
-                                }
-                                for (field, label, value) in [
-                                    (1, "性格", setting.personality),
-                                    (2, "打法", setting.playing_style),
-                                    (3, "附加提示词", setting.prompt),
-                                ]
-                                {
-                                    if prompts == (field != 3) {
-                                        {
-                                            let update = change.clone();
-                                            rsx! {
-                                                label {
-                                                    span { "{t(label)}" }
-                                                    textarea {
-                                                        maxlength: 12000,
-                                                        value: "{value}",
-                                                        oninput: move |e| update(field, e.value()),
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-#[component]
-fn General() -> Element {
-    let app = room();
-    let p = app.prefs();
-    let en = app.en();
-    rsx! {
-        div { class: "setting-grid",
-            for (idx, zh, eng, value) in [
-                (0, "音效", "Audio", p.sound),
-                (1, "动画", "Animations", p.animation),
-                (2, "自动下一手", "Auto next hand", p.auto_next_hand),
-                (3, "显示提示", "Hints", p.show_hints),
-                (4, "显示牌型", "Hand names", p.show_hand_name),
-                (5, "新手辅助", "Beginner help", p.beginner_help),
-                (6, "简约牌面", "Minimal cards", p.card_style == "minimal"),
-            ]
-            {
-                label { class: "toggle-row",
-                    strong {
-                        if en {
-                            "{eng}"
-                        } else {
-                            "{zh}"
-                        }
-                    }
-                    input {
-                        r#type: "checkbox",
-                        checked: value,
-                        onchange: move |_| {
-                            app.update(|p| match idx {
-                                0 => p.sound = !value,
-                                1 => p.animation = !value,
-                                2 => p.auto_next_hand = !value,
-                                3 => p.show_hints = !value,
-                                4 => p.show_hand_name = !value,
-                                5 => p.beginner_help = !value,
-                                _ => p.card_style = if value { "classic" } else { "minimal" }.into(),
-                            });
-                            if idx == 0 && !value {
-                                app.io().sound(Cue::Win)
-                            }
-                        },
-                    }
-                }
-            }
-            label { class: "toggle-row",
-                "{tr(en,\"游戏速度\")}"
-                select {
-                    onchange: move |e| {
-                        app
-                            .update(|p| {
-                                p.speed = match e.value().as_str() {
-                                    "fast" => GameSpeed::Fast,
-                                    "instant" => GameSpeed::Instant,
-                                    _ => GameSpeed::Normal,
-                                };
-                            })
-                    },
-                    for (id, name, s) in [
-                        ("normal", "正常", GameSpeed::Normal),
-                        ("fast", "快速", GameSpeed::Fast),
-                        ("instant", "即时", GameSpeed::Instant),
-                    ]
-                    {
-                        option { value: id, selected: s == p.speed, "{tr(en,name)}" }
-                    }
-                }
-            }
-        }
-    }
-}
-#[component]
-fn Logs() -> Element {
-    let app = room();
-    let en = app.en();
-    let t = move |s: &'static str| tr(en, s);
-    let invalid = if en {
-        "Invalid log response"
-    } else {
-        "日志响应格式错误"
-    };
-    let mut rows = use_signal(Vec::<poker_protocol::LogSummary>::new);
-    let mut content = use_signal(String::new);
-    let mut confirm = use_signal(|| false);
-    let refresh = move |clear: bool| {
-        spawn(async move {
-            if clear {
-                if let Err(e) = app.io().request(Api::ClearLogs).await {
-                    content.set(e.message);
-                    return;
-                }
-                content.set(String::new());
-                confirm.set(false);
-            }
-            match app.io().request(Api::Logs).await {
-                Ok(ApiReply::Logs(list)) => {
-                    rows.set(list);
-                    content.set(String::new())
-                }
-                Ok(_) => content.set(invalid.into()),
-                Err(e) => content.set(e.message),
-            }
-        });
-    };
-    use_hook(move || refresh(false));
-    rsx! {
-        div { class: "ai-settings-panel",
-            div { class: "settings-actions",
-                button { onclick: move |_| refresh(false), "{t(\"刷新列表\")}" }
-                button {
-                    class: "danger",
-                    onclick: move |_| if confirm() { refresh(true) } else { confirm.set(true) },
-                    if confirm() {
-                        "CLEAR"
-                    } else {
-                        "{t(\"清空日志\")}"
-                    }
-                }
-            }
-            if rows.read().is_empty() && content.read().is_empty() {
-                p { "{t(\"暂无 AI 请求日志\")}" }
-            }
-            for r in rows() {
-                {
-                    let id = r.id.clone();
-                    rsx! {
-                        div { class: "settings-actions",
-                            button {
-                                onclick: move |_| {
-                                    let task = app.io().request(Api::Log(id.clone()));
-                                    spawn(async move {
-                                        content
-                                            .set(
-                                                match task.await {
-                                                    Ok(ApiReply::Log(text)) => text,
-                                                    Ok(_) => invalid.into(),
-                                                    Err(e) => e.message,
-                                                },
-                                            )
-                                    });
-                                },
-                                "{r.timestamp} · {r.character} · {r.model} · {r.status}"
-                            }
-                            button {
-                                onclick: move |_| {
-                                    let task = app.io().request(Api::Download(r.id.clone()));
-                                    spawn(async move {
-                                        if let Err(e) = task.await {
-                                            content.set(e.message)
-                                        }
-                                    });
-                                },
-                                "{t(\"下载\")}"
-                            }
-                        }
-                    }
-                }
-            }
-            pre { style: "white-space:pre-wrap;overflow-wrap:anywhere;", "{content}" }
-        }
-    }
-}
-fn form(v: &poker_protocol::PublicConfig) -> Value {
-    let mut next = json!(v);
-    next["apiKey"] = json!("");
-    for k in ["customHeaders", "customParameters"] {
-        next[k] = json!(next[k].to_string())
-    }
-    next
-}
-fn patch(mut f: Value) -> Option<Value> {
-    if !f.is_object() {
-        return None;
-    }
-    for k in ["customHeaders", "customParameters"] {
-        let parsed: Value = serde_json::from_str(f[k].as_str()?).ok()?;
-        if !parsed.is_object() {
-            return None;
-        }
-        f[k] = parsed
-    }
-    Some(f)
-}
-#[test]
-fn api_form_round_trip() {
-    let data = json!({"config":{"customHeaders":{"Authorization":"[REDACTED]"},"customParameters":{"seed":5},"model":"mock"}});
-    let mut data = data["config"].clone();
-    data["apiKeyConfigured"] = json!(true);
-    data["apiKeyPreview"] = json!("***");
-    let mut f = form(&serde_json::from_value(data).unwrap());
-    assert_eq!(
-        patch(f.clone()).unwrap()["customHeaders"]["Authorization"],
-        "[REDACTED]"
-    );
-    f["customHeaders"] = json!("invalid");
-    assert!(patch(f).is_none());
+use poker_protocol::{system_prompt, CharacterPrompt, CharacterSetting};
+mod connection;
+mod logs;
+use connection::{Connection, Draft, Operation};
+use logs::Logs;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Tab {
+    Table,
+    Roles,
+    Api,
+    Logs,
 }
 
+const TABS: [(Tab, &str, &str); 4] = [
+    (Tab::Table, "牌桌设置", "M3 7h7m4 0h7M3 17h3m4 0h11M14 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M10 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0"),
+    (Tab::Roles, "角色与提示词", "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0"),
+    (Tab::Api, "API 连接", "M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 6a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"),
+    (Tab::Logs, "调试与日志", "M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h4"),
+];
+
 #[component]
-pub fn SettingsModal() -> Element {
+pub(super) fn SettingsModal(initial: Tab) -> Element {
     let mut app = room();
     let en = app.en();
     let t = move |s: &'static str| tr(en, s);
-    let mut tab = use_signal(|| 0);
-    let mut draft = use_signal(|| Value::Null);
-    let mut message = use_signal(String::new);
-    let mut models = use_signal(Vec::<String>::new);
-    let mut busy = use_signal(|| false);
-    let mut submit = move |action: usize| {
-        if busy() {
-            return;
+    let mut tab = use_signal(|| initial);
+    let prefs = use_signal(|| app.prefs());
+    let selected = use_signal(|| 0usize);
+    let api = use_signal(Draft::default);
+    let saving = api.read().busy == Some(Operation::Save);
+    let close = move |_| {
+        if !saving {
+            app.modal.set(None)
         }
-        busy.set(true);
-        spawn(async move {
-            let run = async {
-                let op = match action {
-                    0 => Api::Config,
-                    4 => Api::ClearConfig,
-                    _ => Api::Update(patch(draft()).ok_or_else(|| "Invalid JSON".to_owned())?),
-                };
-                let ApiReply::Config(saved) = app.io().request(op).await.map_err(|e| e.message)?
-                else {
-                    return Err("Invalid configuration response".into());
-                };
-                draft.set(form(&saved));
-                if action == 2 {
-                    let v = app.io().request(Api::Models).await.map_err(|e| e.message)?;
-                    let ApiReply::Models(list) = v else {
-                        return Err("Invalid model response".into());
-                    };
-                    models.set(list);
-                    message.set(
-                        t("已获取 {count} 个模型。")
-                            .replace("{count}", &models.read().len().to_string()),
-                    );
-                } else if action == 3 {
-                    let v = app.io().request(Api::Test).await.map_err(|e| e.message)?;
-                    let ApiReply::Test { model, log_file } = v else {
-                        return Err("Invalid test response".into());
-                    };
-                    message.set(format!("✓ {model} · {log_file}"));
-                } else if action == 5 {
-                    app.modal.set(false)
-                } else {
-                    message.set(
-                        if action == 0 {
-                            t("AI 服务已连接")
-                        } else if en {
-                            "Saved"
-                        } else {
-                            "已保存"
-                        }
-                        .into(),
-                    )
-                }
-                Ok::<(), String>(())
-            }
-            .await;
-            if let Err(e) = run {
-                message.set(e)
-            }
-            busy.set(false)
-        });
     };
-    let f = draft();
     rsx! {
-        div { class: "modal-backdrop", onkeydown:move |e|if e.key()==Key::Escape{app.modal.set(false)}, onclick: move |_| app.modal.set(false),
+        div { class: "modal-backdrop preferences-backdrop",
             section {
-                class: "modal settings-modal",
-                role: "dialog", aria_modal:"true", aria_label:t("偏好设置"),
-                onclick: move |e| e.stop_propagation(),
-                div { class: "modal-header",
+                class: "preferences",
+                role: "dialog",
+                aria_modal: "true",
+                aria_label: t("偏好设置"),
+                onkeydown: move |e| {
+                    if e.key() == Key::Escape && !saving {
+                        app.modal.set(None)
+                    }
+                },
+                div { class: "prefs-head",
                     h2 { "{t(\"偏好设置\")}" }
-                    button {class:"icon-button",aria_label:if en {"Close"}else{"关闭"},onmounted:move|e|async move{let _=e.set_focus(true).await;}, onclick: move |_| app.modal.set(false), "×" }
+                    button {
+                        class: "icon-button",
+                        onmounted: move |e| async move { let _ = e.set_focus(true).await; },
+                        aria_label: t("关闭"),
+                        disabled: saving,
+                        onclick: close,
+                        "×"
+                    }
                 }
-                div { class: "settings-tabs", role: "tablist",
-                    for (i, label) in [
-                        "牌桌设置",
-                        "角色 AI",
-                        "默认提示词",
-                        "AI API 设置",
-                        "AI 调试与日志",
-                    ]
-                        .into_iter()
-                        .enumerate()
-                    {
+                nav { class: "prefs-nav",
+                    for (id, label, path) in TABS {
                         button {
-                            role: "tab",aria_selected:"{i==tab()}",
-                            class: if i == tab() { "active" } else { "" },
+                            aria_pressed: tab() == id,
+                            disabled: api.read().busy.is_some(),
                             onclick: move |_| {
-                                tab.set(i);
-                                if i == 3 && draft().is_null() {
-                                    submit(0)
+                                tab.set(id);
+                                if id == Tab::Api && api.peek().fields.is_null() {
+                                    connection::submit(app, api, prefs, tab, Operation::Load);
                                 }
                             },
+                            svg {
+                                view_box: "0 0 24 24",
+                                fill: "none",
+                                stroke: "currentColor",
+                                stroke_width: "1.7",
+                                stroke_linecap: "round",
+                                stroke_linejoin: "round",
+                                path { d: path }
+                            }
                             "{t(label)}"
                         }
                     }
                 }
-                match tab() {
-                    0 => rsx! {
-                        General {}
-                    },
-                    1 => roles(false),
-                    2 => roles(true),
-                    4 => rsx! {
-                        Logs {}
-                    },
-                    _ => rsx! {
-                        div { class: "ai-settings-panel",
-                            div { class: "api-status-card",
-                                strong { "{t(\"使用您自己的 API\")}" }
-                                span { "{message}" }
-                            }
-                            if !f.is_null() {
-                                div { class: "api-form-grid",
-                                    for (key, label) in [
-                                        ("apiBaseUrl", "API Base URL"),
-                                        ("apiKey", "API Key"),
-                                        ("model", "模型名称"),
-                                        ("reasoningEffort", "reasoning_effort"),
-                                        ("customHeaders", "Custom Headers"),
-                                        ("customParameters", "Custom Parameters"),
-                                    ]
-                                    {
-                                        label {
-                                            span { "{t(label)}" }
-                                            input {
-                                                id: "field-{key}",
-                                                r#type: if key == "apiKey" { "password" } else { "text" },
-                                                placeholder: if key == "apiKey" { f["apiKeyPreview"].as_str().unwrap_or_default() } else { "" },
-                                                value: f[key].as_str().unwrap_or_default(),
-                                                oninput: move |e| draft.write()[key] = json!(e.value()),
-                                            }
-                                        }
-                                    }
-                                    if !models.read().is_empty() {
-                                        select { onchange: move |e| draft.write()["model"] = json!(e.value()),
-                                            option { value: "", "—" }
-                                            for name in models() {
-                                                option { value: "{name}", "{name}" }
-                                            }
-                                        }
-                                    }
-                                    for k in [
-                                        "timeoutMs",
-                                        "maxRetries",
-                                        "retryDelayMs",
-                                        "temperature",
-                                        "topP",
-                                        "maxTokens",
-                                        "logRetentionDays",
-                                    ]
-                                    {
-                                        label {
-                                            span { "{k}" }
-                                            input {
-                                                r#type: "number",
-                                                step: "any",
-                                                value: if f[k].is_null() { String::new() } else { f[k].to_string() },
-                                                onchange: move |e| draft.write()[k] = serde_json::from_str(&e.value()).unwrap_or(Value::Null),
-                                            }
-                                        }
-                                    }
-                                    for k in ["stream", "detailedLogging", "rawStreamLogging"] {
-                                        label { class: "toggle-row",
-                                            "{k}"
-                                            input {
-                                                r#type: "checkbox",
-                                                checked: f[k] == true,
-                                                onchange: move |e| draft.write()[k] = json!(e.checked()),
-                                            }
-                                        }
-                                    }
-                                }
-                                div { class: "settings-actions",
-                                    for (i, label) in [
-                                        (2, "获取模型列表"),
-                                        (3, "测试连接"),
-                                        (1, "保存配置"),
-                                        (4, "清除配置"),
-                                    ]
-                                    {
-                                        button { disabled: busy(), onclick: move |_| submit(i), "{t(label)}" }
-                                    }
-                                }
-                            }
+                div { class: "prefs-page", inert: saving.then_some(""), key: "{tab():?}",
+                    match tab() {
+                        Tab::Table => rsx! {
+                            General { prefs }
+                        },
+                        Tab::Roles => rsx! {
+                            Roles { prefs, selected }
+                        },
+                        Tab::Api => rsx! {
+                            Connection { api, prefs, tab }
+                        },
+                        Tab::Logs => rsx! {
+                            Logs {}
+                        },
+                    }
+                }
+                div { class: "prefs-foot",
+                    if api.read().remove {
+                        span { class: "negative", "{t(\"保存后将清除 API 配置\")}" }
+                    }
+                    button { class: "plain", disabled: saving, onclick: close, "{t(\"取消\")}" }
+                    button {
+                        class: "primary",
+                        disabled: api.read().busy.is_some(),
+                        onclick: move |_| connection::submit(app, api, prefs, tab, Operation::Save),
+                        if saving {
+                            "…"
+                        } else {
+                            "{t(\"保存更改\")}"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn General(mut prefs: Signal<Preferences>) -> Element {
+    let en = room().en();
+    let t = move |s: &'static str| tr(en, s);
+    let p = prefs();
+    rsx! {
+        h3 { "{t(\"游戏体验\")}" }
+        for (key, title, hint, value) in [
+            ("sound", "音效", "发牌、下注与结算音效", p.sound),
+            ("animation", "动画", "显示发牌和筹码移动", p.animation),
+            ("next", "自动下一手", "结算后自动开始下一手", p.auto_next_hand),
+            ("hints", "显示提示", "显示操作提示", p.show_hints),
+            ("hand", "显示牌型", "显示当前最佳牌型", p.show_hand_name),
+            ("help", "新手辅助", "显示胜率、赔率和建议", p.beginner_help),
+            (
+                "cards",
+                "简约牌面",
+                "使用精简的扑克牌样式",
+                p.card_style == "minimal",
+            ),
+        ]
+        {
+            if key == "hints" {
+                h3 { "{t(\"牌桌显示\")}" }
+            }
+            label { class: "pref-line",
+                span {
+                    "{t(title)}"
+                    small { "{t(hint)}" }
+                }
+                input {
+                    r#type: "checkbox",
+                    checked: value,
+                    onchange: move |e| {
+                        let mut p = prefs.write();
+                        let on = e.checked();
+                        match key {
+                            "sound" => p.sound = on,
+                            "animation" => p.animation = on,
+                            "next" => p.auto_next_hand = on,
+                            "hints" => p.show_hints = on,
+                            "hand" => p.show_hand_name = on,
+                            "help" => p.beginner_help = on,
+                            _ => p.card_style = if on { "minimal" } else { "classic" }.into(),
                         }
                     },
                 }
+            }
+            if key == "animation" {
+                label { class: "pref-line",
+                    "{t(\"游戏速度\")}"
+                    select {
+                        onchange: move |e| {
+                            prefs.write().speed = match e.value().as_str() {
+                                "fast" => GameSpeed::Fast,
+                                "instant" => GameSpeed::Instant,
+                                _ => GameSpeed::Normal,
+                            };
+                        },
+                        for (id, name, s) in [
+                            ("normal", "正常", GameSpeed::Normal),
+                            ("fast", "快速", GameSpeed::Fast),
+                            ("instant", "即时", GameSpeed::Instant),
+                        ]
+                        {
+                            option { value: id, selected: s == p.speed, "{t(name)}" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn Roles(mut prefs: Signal<Preferences>, mut selected: Signal<usize>) -> Element {
+    let en = room().en();
+    let t = move |s: &'static str| tr(en, s);
+    let registry = use_signal(|| characters().unwrap());
+    let bots = registry.read();
+    let index = selected();
+    let bot = &bots[index];
+    let name = tr(en, &bot.name);
+    let defaults = bot.settings();
+    let current = prefs
+        .read()
+        .ai_characters
+        .get(&bot.id)
+        .cloned()
+        .unwrap_or_else(|| defaults.clone());
+    let mut preview = use_signal(|| false);
+    let mut edit = move |change: fn(&mut CharacterSetting, String), value: String| {
+        let bot = &registry.peek()[index];
+        change(
+            prefs
+                .write()
+                .ai_characters
+                .entry(bot.id.clone())
+                .or_insert_with(|| bot.settings()),
+            value,
+        )
+    };
+    let system = if preview() {
+        system_prompt(bot, Some(&CharacterPrompt::from(&current)))
+    } else {
+        String::new()
+    };
+    rsx! {
+        div { class: "roster",
+            for (i, b) in bots.iter().enumerate() {
                 button {
-                    class: "primary wide settings-close",
-                    disabled: busy(),
-                    onclick: move |_| if tab() == 3 { submit(5) } else { app.modal.set(false) },
-                    "{t(\"保存并关闭\")}"
+                    aria_pressed: i == index,
+                    onclick: move |_| selected.set(i),
+                    {avatar(&b.code, "role-icon")}
+                    "{tr(en,&b.name)}"
+                }
+            }
+        }
+        div { class: "role-editor",
+            div { class: "role-summary",
+                strong { "{name}" }
+                button {
+                    class: "link-btn",
+                    onclick: move |_| {
+                        preview.toggle();
+                    },
+                    if preview() {
+                        "{t(\"返回编辑\")}"
+                    } else {
+                        "{t(\"预览系统提示词\")}"
+                    }
+                }
+                label {
+                    "{t(\"启用大模型\")}"
+                    input {
+                        r#type: "checkbox",
+                        checked: current.use_model,
+                        onchange: move |_| edit(|s, _| s.use_model = !s.use_model, String::new()),
+                    }
+                }
+            }
+            if !current.use_model {
+                p { class: "muted",
+                    "{t(\"当前使用内置策略。启用大模型后，角色提示词才会生效。\")}"
+                }
+            }
+            if preview() {
+                p { class: "muted", "{t(\"预览不包含实时牌局数据。\")}" }
+                pre { "{system}" }
+            } else {
+                fieldset { disabled: !current.use_model,
+                    for (i, label, placeholder, value, original) in [
+                        (
+                            0,
+                            "角色性格",
+                            "控制角色的性格、语气和桌上表达方式。",
+                            current.personality,
+                            defaults.personality,
+                        ),
+                        (
+                            1,
+                            "打牌风格",
+                            "描述起手牌范围、进攻性和风险偏好",
+                            current.playing_style,
+                            defaults.playing_style,
+                        ),
+                        (
+                            2,
+                            "附加提示词",
+                            "例如：本局更重视位置优势，不要轻易全下。",
+                            current.prompt,
+                            String::new(),
+                        ),
+                    ]
+                    {
+                        {
+                            let mut update = move |value| edit(
+                                match i {
+                                    0 => |s, v| s.personality = v,
+                                    1 => |s, v| s.playing_style = v,
+                                    _ => |s, v| s.prompt = v,
+                                },
+                                value,
+                            );
+                            let count = value.encode_utf16().count();
+                            rsx! {
+                                div { class: "prompt-head",
+                                    label { r#for: "prompt-{i}", "{t(label)}" }
+                                    small { "{count} / 12000" }
+                                    button {
+                                        class: "link-btn",
+                                        disabled: value == original,
+                                        onclick: move |_| update(original.clone()),
+                                        if i == 2 {
+                                            "{t(\"清空\")}"
+                                        } else {
+                                            "{t(\"恢复默认\")}"
+                                        }
+                                    }
+                                }
+                                textarea {
+                                    id: "prompt-{i}",
+                                    maxlength: 12000,
+                                    rows: 3,
+                                    placeholder: t(placeholder),
+                                    value: "{value}",
+                                    oninput: move |e| update(e.value()),
+                                }
+                            }
+                        }
+                    }
+                    button {
+                        class: "link-btn reset-role",
+                        onclick: move |_| {
+                            let bot = &registry.peek()[index];
+                            prefs.write().ai_characters.remove(&bot.id);
+                        },
+                        "{t(\"恢复该角色的全部提示词\")}"
+                    }
                 }
             }
         }

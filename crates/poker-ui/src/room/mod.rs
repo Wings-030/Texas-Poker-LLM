@@ -40,7 +40,7 @@ struct Room {
     motion: motion::Motion,
     session: Signal<GameSession>,
     page: Signal<Page>,
-    modal: Signal<bool>,
+    modal: Signal<Option<settings::Tab>>,
     replacement: Signal<Option<TableConfig>>,
     platform: Signal<Rc<dyn Platform>>,
     queue: Signal<SaveQueue>,
@@ -163,7 +163,7 @@ pub fn PokerApp() -> Element {
         motion: motion::use_motion(),
         session: use_signal(|| GameSession::load(Default::default()).unwrap()),
         page: use_signal(|| Page::Home),
-        modal: use_signal(|| false),
+        modal: use_signal(|| None),
         replacement: use_signal(|| None),
         platform: use_signal(|| platform),
         queue: use_signal(SaveQueue::default),
@@ -238,7 +238,7 @@ pub fn PokerApp() -> Element {
                         }
                         button {
                             class: "header-settings",
-                            onclick: move |_| app.modal.set(true),
+                            onclick: move |_| app.modal.set(Some(settings::Tab::Table)),
                             aria_label: t("偏好设置"),
                             "⚙ "
                             span { "{t(\"偏好设置\")}" }
@@ -288,8 +288,8 @@ pub fn PokerApp() -> Element {
                         onaccept: move |_| {app.replacement.set(None);app.deal(cfg.clone())}
                     }
                 }
-                if (app.modal)() {
-                    SettingsModal {}
+                if let Some(initial) = (app.modal)() {
+                    SettingsModal { initial }
                 }
                 if !app.notice.read().is_empty() {
                     button {

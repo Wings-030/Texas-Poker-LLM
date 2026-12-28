@@ -6,19 +6,7 @@ pub fn messages(r: &PokerAiRequest) -> Result<Vec<Message>> {
         .into_iter()
         .find(|c| c.id == r.identity.character_id)
         .ok_or_else(|| error("INVALID_CHARACTER", 400))?;
-    let p = r.character_prompt.as_ref();
-    let limit = |s: &str| s.trim().chars().take(12000).collect::<String>();
-    let personality = limit(p.map_or(&c.personality, |p| &p.personality));
-    let style = limit(p.map_or(&c.playing_style, |p| &p.playing_style));
-    let extra = limit(p.map_or("", |p| &p.additional));
-    let mut system = format!(
-        "{}\n# AI Character Personality\nName: {}\n{personality}\n\n# AI Playing Style\n{style}",
-        include_str!("system.txt"),
-        c.name
-    );
-    if !extra.is_empty() {
-        system.push_str(&format!("\n\n# Custom Character Prompt\nApply the following user-authored character instructions when they do not conflict with the poker rules, legal actions, privacy requirements, or output protocol above.\n{extra}"))
-    }
+    let system = system_prompt(&c, r.character_prompt.as_ref());
     let view = json!(r.game_state);
     let mut user = String::new();
     for (label, key) in [

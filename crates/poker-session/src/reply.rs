@@ -51,10 +51,10 @@ impl Api {
                 }
                 ApiReply::Config(decode(cfg)?)
             }
-            Self::Models => ApiReply::Models(decode(response["models"].take())?),
+            Self::Models(_) => ApiReply::Models(decode(response["models"].take())?),
             Self::Logs => ApiReply::Logs(decode(response["logs"].take())?),
             Self::Log(_) | Self::Download(_) => ApiReply::Log(decode(response["content"].take())?),
-            Self::Test => ApiReply::Test {
+            Self::Test(_) => ApiReply::Test {
                 model: decode(response["model"].take())?,
                 log_file: decode(response["logFile"].take())?,
             },
@@ -72,14 +72,14 @@ fn empty_lists_are_valid_but_missing_or_invalid_fields_fail() {
         matches!(Api::Logs.decode_reply(json!({"ok":true,"logs":[]})),Ok(ApiReply::Logs(rows)) if rows.is_empty())
     );
     assert!(
-        matches!(Api::Models.decode_reply(json!({"ok":true,"models":[]})),Ok(ApiReply::Models(rows)) if rows.is_empty())
+        matches!(Api::Models(json!({})).decode_reply(json!({"ok":true,"models":[]})),Ok(ApiReply::Models(rows)) if rows.is_empty())
     );
     for api in [
         Api::Config,
-        Api::Models,
+        Api::Models(json!({})),
         Api::Logs,
         Api::Log("id".into()),
-        Api::Test,
+        Api::Test(json!({})),
     ] {
         for body in [
             json!(null),

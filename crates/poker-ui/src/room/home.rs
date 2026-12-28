@@ -109,7 +109,7 @@ pub fn Home() -> Element {
                     footer {
                         button {onclick:move |_|app.update(|p|p.language=if en {"zh"}else{"en"}.into()), "中 / EN"}
                         button {onclick:move |_|app.open(Page::Stats),"{t(\"统计\")}"}
-                        button {onclick:move |_|app.modal.set(true),"{t(\"偏好设置\")}"}
+                        button {onclick:move |_|app.modal.set(Some(settings::Tab::Table)),"{t(\"偏好设置\")}"}
                     }
                 }
             }
@@ -308,9 +308,11 @@ pub fn Home() -> Element {
                             }
                         }
                     }
-                    details { class: "home-character-ai",
-                        summary { "{t(\"角色 AI\")}" }
-                        {settings::roles(false)}
+                    button {
+                        class: "open-roles",
+                        onclick: move |_| app.modal.set(Some(settings::Tab::Roles)),
+                        {t("角色与提示词")}
+                        span { "→" }
                     }
                     if !valid {
                         p { class: "picker-error",

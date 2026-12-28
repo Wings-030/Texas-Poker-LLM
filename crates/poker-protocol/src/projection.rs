@@ -75,11 +75,7 @@ pub fn build_poker_ai_request(
         return Err(Error::Turn);
     }
     let identity = Identity::current(g, request_id);
-    let character_prompt = setting.map(|s| CharacterPrompt {
-        personality: bounded(&s.personality),
-        playing_style: bounded(&s.playing_style),
-        additional: bounded(&s.prompt),
-    });
+    let character_prompt = setting.map(CharacterPrompt::from);
     let actions = [
         (l.can_fold, ActionType::Fold),
         (l.can_check, ActionType::Check),
@@ -195,4 +191,31 @@ pub fn build_poker_ai_request(
         character_prompt,
         game_state,
     })
+}
+
+impl From<&CharacterSetting> for CharacterPrompt {
+    fn from(s: &CharacterSetting) -> Self {
+        Self {
+            personality: bounded(&s.personality),
+            playing_style: bounded(&s.playing_style),
+            additional: bounded(&s.prompt),
+        }
+    }
+}
+
+/// Shared by the editor preview and live model requests. No table state is included.
+pub fn system_prompt(c: &Character, p: Option<&CharacterPrompt>) -> String {
+    let limit = |s: &str| s.trim().chars().take(12000).collect::<String>();
+    let personality = limit(p.map_or(&c.personality, |p| &p.personality));
+    let style = limit(p.map_or(&c.playing_style, |p| &p.playing_style));
+    let extra = limit(p.map_or("", |p| &p.additional));
+    let mut system = format!(
+        "{}\n# AI Character Personality\nName: {}\n{personality}\n\n# AI Playing Style\n{style}",
+        include_str!("system.txt"),
+        c.name
+    );
+    if !extra.is_empty() {
+        system.push_str(&format!("\n\n# Custom Character Prompt\nApply the following user-authored character instructions when they do not conflict with the poker rules, legal actions, privacy requirements, or output protocol above.\n{extra}"))
+    }
+    system
 }

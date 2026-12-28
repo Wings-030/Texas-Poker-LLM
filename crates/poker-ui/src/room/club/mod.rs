@@ -225,7 +225,7 @@ pub(super) fn ClubTable() -> Element {
                 }
                 Ledger {}
                 button { onclick: move |_| app.start(cfg.clone()), "{t(\"重新开始\")}" }
-                button { onclick: move |_| app.modal.set(true), "{t(\"偏好设置\")}" }
+                button { onclick: move |_| app.modal.set(Some(settings::Tab::Table)), "{t(\"偏好设置\")}" }
             }
             section { class: "club-guests",
                 for seat in players {

@@ -59,9 +59,10 @@ The private room opens by default on `Rust-remake`. Use **中 / EN** in the lobb
 
 Optionally connect a provider that supports OpenAI Chat Completions. **Connection tests and model decisions may incur charges.**
 
-1. Open **Preferences** and select the fourth tab, **AI API 设置**. Enter your API base URL, usually ending in `/v1`, and your API key.
-2. Choose **Load Model List** or enter a model name manually. Select **Test Connection** to verify it. Both actions save the current form first.
-3. Under **Character AI**, check **Use model** for each opponent you want to connect. Turn it off for the others. Characters share a provider connection and can have different personalities, playing styles and prompts.
+1. Open **Preferences** and select **API connection**. Enter your API base URL, usually ending in `/v1`, and your API key.
+2. Choose **Load Model List** or enter a model name manually. Select **Test Connection** to verify it. Both actions use the draft without saving it. Re-enter credentials, headers and custom parameters when switching endpoints.
+3. Under **Characters & prompts**, check **Enable model** for each opponent you want to connect. Turn it off for the others. Characters share a provider connection and can have different personalities, playing styles and prompts. Preview the system prompt in the editor.
+4. Choose **Save changes** to apply all tabs. Cancel or close to discard the draft. Clearing logs takes effect immediately.
 
 Built-in strategies take over when the provider is unavailable. You can also cancel a pending decision. **Provider settings and keys live in server memory** and must be entered again after a restart. Same-origin tabs share a visitor credential. The server stores logs per visitor, and detailed logs may contain hand data.
 
